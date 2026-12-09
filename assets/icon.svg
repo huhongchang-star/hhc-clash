@@ -1,23 +1,92 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
   <defs>
-    <filter id="tileShadow" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
-      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#0B1220" flood-opacity="0.16" />
-    </filter>
-    <linearGradient id="glyph" x1="512" y1="220" x2="512" y2="820" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#3B3E45" />
-      <stop offset="1" stop-color="#25272C" />
+    <linearGradient id="body" x1="0" y1="-52" x2="0" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#D2DAE6" />
+      <stop offset="0.1" stop-color="#AEB8C6" />
+      <stop offset="0.3" stop-color="#8B95A3" />
+      <stop offset="0.55" stop-color="#6B7480" />
+      <stop offset="0.78" stop-color="#474E58" />
+      <stop offset="0.92" stop-color="#2B3138" />
+      <stop offset="1" stop-color="#1A1E23" />
     </linearGradient>
+
+    <linearGradient id="fin" x1="-320" y1="-20" x2="-270" y2="-200" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#242930" />
+      <stop offset="0.45" stop-color="#6F7987" />
+      <stop offset="1" stop-color="#C4CDDA" />
+    </linearGradient>
+
+    <linearGradient id="wingFar" x1="140" y1="-50" x2="-120" y2="-230" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2E343C" />
+      <stop offset="0.4" stop-color="#1A1E23" />
+      <stop offset="1" stop-color="#0B0D10" />
+    </linearGradient>
+
+    <linearGradient id="wingNear" x1="150" y1="50" x2="-140" y2="250" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1B1F25" />
+      <stop offset="0.45" stop-color="#101317" />
+      <stop offset="1" stop-color="#080A0C" />
+    </linearGradient>
+
+    <linearGradient id="stab" x1="-250" y1="50" x2="-350" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3D434C" />
+      <stop offset="1" stop-color="#14171B" />
+    </linearGradient>
+
+    <linearGradient id="engine" x1="0" y1="100" x2="0" y2="216" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#CBD4E0" />
+      <stop offset="0.16" stop-color="#97A2B0" />
+      <stop offset="0.4" stop-color="#5C6570" />
+      <stop offset="0.68" stop-color="#333941" />
+      <stop offset="1" stop-color="#111418" />
+    </linearGradient>
+
+    <linearGradient id="engineFar" x1="0" y1="-204" x2="0" y2="-100" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0C0E11" />
+      <stop offset="0.4" stop-color="#2A3037" />
+      <stop offset="1" stop-color="#6E7884" />
+    </linearGradient>
+
+    <filter id="drop" x="-30%" y="-30%" width="170%" height="170%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="18" />
+    </filter>
   </defs>
 
-  <g filter="url(#tileShadow)">
-    <rect x="72" y="72" width="880" height="880" rx="200" fill="#FFFFFF" />
-  </g>
+  <rect x="72" y="72" width="880" height="880" rx="200" fill="#FFFFFF" />
 
-  <g transform="translate(512 506) scale(0.98)" fill="url(#glyph)">
-    <path d="M 0 -300 C 28 -274 46 -224 46 -146 L 46 190 C 46 232 42 262 31 292 L -31 292 C -42 262 -46 232 -46 190 L -46 -146 C -46 -224 -28 -274 0 -300 Z" />
-    <path d="M -45 -84 L -336 -16 Q -352 -10 -344 8 L -326 50 Q -320 66 -303 58 L -45 46 Z" />
-    <path d="M 45 -84 L 336 -16 Q 352 -10 344 8 L 326 50 Q 320 66 303 58 L 45 46 Z" />
-    <path d="M -42 194 L -172 226 Q -188 232 -182 248 L -170 280 Q -164 296 -147 289 L -42 266 Z" />
-    <path d="M 42 194 L 172 226 Q 188 232 182 248 L 170 280 Q 164 296 147 289 L 42 266 Z" />
+  <g transform="translate(532 479) rotate(-30)">
+    <g filter="url(#drop)" opacity="0.16" transform="translate(18 24)">
+      <path d="M 356 0 C 356 -20 338 -36 306 -42 C 286 -46 254 -48 216 -48 L -168 -48 C -246 -48 -306 -42 -340 -30 L -356 -22 C -366 -16 -366 -4 -354 2 C -366 8 -366 20 -356 26 L -340 34 C -306 46 -246 48 -168 48 L 216 48 C 254 48 286 46 306 42 C 338 36 356 20 356 0 Z" fill="#0A1018" />
+      <path d="M 138 -46 L -46 -238 L -132 -214 L -2 -46 Z" fill="#0A1018" />
+      <path d="M 138 46 L -56 262 L -156 234 L -2 46 Z" fill="#0A1018" />
+    </g>
+
+    <path d="M -186 -44 L -276 -196 Q -284 -212 -302 -204 L -332 -186 L -352 -30 Z" fill="url(#fin)" />
+    <path d="M -276 -196 Q -284 -212 -302 -204" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="3" fill="none" />
+
+    <path d="M -246 -46 L -330 -112 L -362 -96 L -300 -46 Z" fill="url(#stab)" />
+
+    <path d="M 138 -46 L -46 -238 L -132 -214 L -2 -46 Z" fill="url(#wingFar)" />
+    <path d="M 138 -46 L -46 -238" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="3.5" fill="none" />
+    <path d="M -132 -214 L -46 -238" stroke="#FFFFFF" stroke-opacity="0.26" stroke-width="3" fill="none" />
+    <path d="M -36 -104 L 96 -104 A 48 48 0 0 1 96 -200 L -36 -200 A 30 30 0 0 1 -36 -104 Z" fill="url(#engineFar)" />
+
+    <path d="M 356 0 C 356 -20 338 -36 306 -42 C 286 -46 254 -48 216 -48 L -168 -48 C -246 -48 -306 -42 -340 -30 L -356 -22 C -366 -16 -366 -4 -354 2 C -366 8 -366 20 -356 26 L -340 34 C -306 46 -246 48 -168 48 L 216 48 C 254 48 286 46 306 42 C 338 36 356 20 356 0 Z" fill="url(#body)" />
+
+    <path d="M 226 -42 C 268 -38 296 -30 312 -19" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="7" stroke-linecap="round" fill="none" />
+    <path d="M 180 -46 C 60 -47 -80 -47 -170 -47" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="5" stroke-linecap="round" fill="none" />
+    <path d="M 180 46 C 60 47 -80 47 -170 47" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="4" stroke-linecap="round" fill="none" />
+    <path d="M 300 26 C 316 18 328 8 332 -2" stroke="#000000" stroke-opacity="0.45" stroke-width="5" stroke-linecap="round" fill="none" />
+
+
+    <path d="M -246 46 L -330 112 L -362 96 L -300 46 Z" fill="url(#stab)" />
+    <path d="M 138 46 L -56 262 L -156 234 L -2 46 Z" fill="url(#wingNear)" />
+    <path d="M 138 46 L -56 262" stroke="#FFFFFF" stroke-opacity="0.38" stroke-width="3.5" fill="none" />
+    <path d="M -156 234 L -56 262" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="3" fill="none" />
+    <path d="M 34 108 L 118 108 L 134 44 L 76 44 Z" fill="#20252B" />
+    <path d="M -66 104 L 96 104 A 54 54 0 0 1 96 212 L -66 212 A 34 34 0 0 1 -66 104 Z" fill="url(#engine)" />
+    <ellipse cx="94" cy="158" rx="9" ry="49" fill="#07080A" />
+    <path d="M -60 114 L 74 114" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="5" stroke-linecap="round" fill="none" />
+    <path d="M -60 202 L 74 202" stroke="#000000" stroke-opacity="0.55" stroke-width="6" stroke-linecap="round" fill="none" />
   </g>
 </svg>
