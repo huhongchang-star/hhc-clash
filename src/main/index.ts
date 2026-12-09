@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Menu, nativeImage, shell, Tray } from 'electron'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { initLogger, log, logDirPath } from './logger'
 import { registerIpc } from './ipc'
@@ -22,6 +23,11 @@ function assetPath(file: string): string {
     : join(app.getAppPath(), 'resources', file)
 }
 
+function windowIconPath(): string {
+  const icon = assetPath('icon.png')
+  return existsSync(icon) ? icon : assetPath('tray.png')
+}
+
 function prepareLogging(): void {
   initLogger(join(app.getPath('userData'), 'logs'))
 }
@@ -35,7 +41,7 @@ function createWindow(): BrowserWindow {
     show: false,
     autoHideMenuBar: true,
     title: 'HHC Clash',
-    icon: assetPath('tray.png'),
+    icon: windowIconPath(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false,

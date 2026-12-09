@@ -10,6 +10,10 @@ files:
 extraResources:
   - from: resources/tray.png
     to: tray.png
+  - from: resources/tray@2x.png
+    to: tray@2x.png
+  - from: resources/icon.png
+    to: icon.png
 extraFiles:
   - from: docs/acceptance
     to: acceptance

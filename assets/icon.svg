@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <filter id="tileShadow" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#0B1220" flood-opacity="0.16" />
+    </filter>
+    <linearGradient id="glyph" x1="512" y1="220" x2="512" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3B3E45" />
+      <stop offset="1" stop-color="#25272C" />
+    </linearGradient>
+  </defs>
+
+  <g filter="url(#tileShadow)">
+    <rect x="72" y="72" width="880" height="880" rx="200" fill="#FFFFFF" />
+  </g>
+
+  <g transform="translate(512 506) scale(0.98)" fill="url(#glyph)">
+    <path d="M 0 -300 C 28 -274 46 -224 46 -146 L 46 190 C 46 232 42 262 31 292 L -31 292 C -42 262 -46 232 -46 190 L -46 -146 C -46 -224 -28 -274 0 -300 Z" />
+    <path d="M -45 -84 L -336 -16 Q -352 -10 -344 8 L -326 50 Q -320 66 -303 58 L -45 46 Z" />
+    <path d="M 45 -84 L 336 -16 Q 352 -10 344 8 L 326 50 Q 320 66 303 58 L 45 46 Z" />
+    <path d="M -42 194 L -172 226 Q -188 232 -182 248 L -170 280 Q -164 296 -147 289 L -42 266 Z" />
+    <path d="M 42 194 L 172 226 Q 188 232 182 248 L 170 280 Q 164 296 147 289 L 42 266 Z" />
+  </g>
+</svg>
