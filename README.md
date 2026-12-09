@@ -1,39 +1,51 @@
 # hhc-clash
 
-#### 介绍
-{**以下是 Gitee 平台说明，您可以替换此简介**
-Gitee 是 OSCHINA 推出的基于 Git 的代码托管平台（同时支持 SVN）。专为开发者提供稳定、高效、安全的云端软件开发协作平台
-无论是个人、团队、或是企业，都能够用 Gitee 实现代码托管、项目管理、协作开发。企业项目请看 [https://gitee.com/enterprises](https://gitee.com/enterprises)}
+基于 Mihomo 的 Windows 代理客户端（Electron + React + mihomo 内核）。
 
-#### 软件架构
-软件架构说明
+目标：在 Windows 上双击即用，导入订阅或本地配置，一键开系统代理出网。
 
+## 当前进度
 
-#### 安装教程
+| 阶段 | 内容 | 状态 |
+|---|---|---|
+| M0 | 空壳窗口、托盘、单实例、日志、自检 | 进行中 |
+| M1 | 内核接入：启停、探活、日志、自动重启 | 未开始 |
+| M2 | 配置导入（订阅 / 本地 YAML）、节点与延迟 | 未开始 |
+| M3 | 系统代理：注册表 + 刷新 + 自愈 | 未开始 |
+| M4 | 实时流量、设置项、订阅自动更新 | 未开始 |
+| M5 | 安装包、许可证、签名 | 未开始 |
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+方案与决策见 [`docs/PLAN.md`](docs/PLAN.md)，阶段验收清单见 [`docs/acceptance/`](docs/acceptance/)。
 
-#### 使用说明
+## 开发
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+```bash
+npm install
+npm run dev        # 本机调试（macOS 可跑 UI 与日志，Windows 专有逻辑需真机验证）
+npm run typecheck
+npm run pack:win   # 交叉构建 Windows 便携 zip，输出到 dist/
+```
 
-#### 参与贡献
+`npm run pack:win -- --dir` 只出解包目录，用于快速冒烟。
 
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
+**国内网络注意**：Electron 二进制与 electron-builder 的辅助包默认从 GitHub 下载，容易超时。装依赖前先设镜像，或装完后补跑一次：
 
+```bash
+export ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
+export ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/
+node node_modules/electron/install.js
+```
 
-#### 特技
+npm 11 会拦截 postinstall 脚本，Electron 二进制可能需要像上面这样手动触发一次安装。
 
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+## 无界面自检
+
+```bash
+hhc-clash.exe --selftest --report=D:\selftest.txt
+```
+
+检查数据目录、日志目录、端口占用，报告同时写入 `%APPDATA%\hhc-clash\logs\`。退出码 0 表示通过。
+
+## 许可证
+
+本项目代码 MIT。mihomo 内核为 GPL-3.0，作为独立可执行文件分发，见后续版本的安装包内说明。
