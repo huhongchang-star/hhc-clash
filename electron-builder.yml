@@ -1,0 +1,24 @@
+appId: cn.huhongchang.hhcclash
+productName: HHC Clash
+copyright: Copyright © 2026 huhongchang
+directories:
+  buildResources: build
+  output: dist
+files:
+  - out/**
+  - package.json
+extraResources:
+  - from: resources/tray.png
+    to: tray.png
+extraFiles:
+  - from: docs/acceptance
+    to: acceptance
+win:
+  executableName: hhc-clash
+  icon: build/icon.png
+  target:
+    - target: zip
+      arch:
+        - x64
+artifactName: hhc-clash-${version}-win-${arch}.zip
+compression: maximum
