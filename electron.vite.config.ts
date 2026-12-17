@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()],
+    plugins: [externalizeDepsPlugin({ exclude: ['yaml'] })],
     resolve: {
       alias: { '@shared': resolve(__dirname, 'src/shared') }
     },

@@ -1,0 +1,13 @@
+# 无订阅时的本地验收样本：仅 DIRECT，手动把浏览器代理指到 127.0.0.1:7890 后可访问本机/内网
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: info
+proxies: []
+proxy-groups:
+  - name: PROXY
+    type: select
+    proxies:
+      - DIRECT
+rules:
+  - MATCH,PROXY

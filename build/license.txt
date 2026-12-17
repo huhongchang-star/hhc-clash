@@ -1,0 +1,37 @@
+HHC Clash 安装许可
+
+本安装包包含两部分，请分别遵守其许可证：
+
+一、HHC Clash 客户端
+许可证：MIT License
+源码：https://gitee.com/hu_hong_chang/hhc-clash
+
+MIT License
+
+Copyright (c) 2026 huhongchang
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+二、mihomo 内核（独立可执行文件）
+许可证：GNU General Public License v3.0
+源码：https://github.com/MetaCubeX/mihomo
+版本：v1.19.35（未修改的官方发行包）
+完整 GPL-3.0 文本随安装目录 licenses/GPL-3.0.txt 分发。
+
+继续安装即表示你已阅读并接受上述条款。

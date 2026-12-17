@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process'
-import { readdirSync, existsSync } from 'node:fs'
+import { readdirSync, existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -19,11 +19,24 @@ if (!existsSync(join(root, 'build', 'icon.png')) || !existsSync(join(root, 'reso
   run('node', ['scripts/gen-icons.mjs'])
 }
 
+run('node', ['scripts/fetch-core.mjs', '--platform', 'win'])
+run('node', ['scripts/fetch-geodata.mjs'])
 run('npm', ['run', 'build'])
 run('npm', ['exec', '--', 'electron-builder', '--win', '--x64', ...(dirOnly ? ['--dir'] : [])])
 
+if (!dirOnly) {
+  const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version
+  const setup = join(root, 'dist', `hhc-clash-${version}-win-x64-setup.exe`)
+  if (!existsSync(setup)) {
+    console.error(`未生成 NSIS 安装包：${setup}`)
+    process.exit(1)
+  }
+}
+
 const dist = join(root, 'dist')
 if (existsSync(dist)) {
-  const artifacts = readdirSync(dist).filter((name) => name.endsWith('.zip'))
+  const artifacts = readdirSync(dist).filter(
+    (name) => name.endsWith('.zip') || name.endsWith('-setup.exe')
+  )
   for (const name of artifacts) console.log(`产物：dist/${name}`)
 }

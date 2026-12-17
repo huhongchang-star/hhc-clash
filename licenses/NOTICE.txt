@@ -1,0 +1,24 @@
+HHC Clash 许可证与源码说明
+
+1. 本客户端（HHC Clash）
+   许可证：MIT
+   源码：https://gitee.com/hu_hong_chang/hhc-clash
+   文本：LICENSE
+
+2. 代理内核 mihomo
+   许可证：GPL-3.0
+   分发方式：独立可执行文件 mihomo.exe，本程序不静态链接内核代码
+   版本：v1.19.35（未修改的官方发行包）
+   源码：https://github.com/MetaCubeX/mihomo
+   对应发行：https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.35
+   文本：licenses/GPL-3.0.txt
+
+3. Geo 数据
+   geoip.metadb / geosite.dat 随安装包分发，运行时不再从 GitHub 下载。
+   来源：MetaCubeX meta-rules-dat
+   源码/数据：https://github.com/MetaCubeX/meta-rules-dat
+
+4. Electron / Chromium
+   安装目录内附 LICENSE.electron.txt 与 LICENSES.chromium.html
+
+如需 mihomo 对应源码，请按 GPL-3.0 从上述地址获取同一版本。

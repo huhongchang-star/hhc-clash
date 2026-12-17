@@ -1,19 +1,24 @@
 {
   "name": "hhc-clash",
-  "version": "0.1.0-m0",
+  "version": "1.0.0",
   "description": "基于 Mihomo 的 Windows 代理客户端",
   "main": "./out/main/index.js",
-  "author": "hhc",
+  "author": "huhongchang",
   "license": "MIT",
+  "homepage": "https://gitee.com/hu_hong_chang/hhc-clash",
   "private": true,
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit",
     "icons": "node scripts/gen-icons.mjs",
+    "fetch:core": "node scripts/fetch-core.mjs",
+    "fetch:geodata": "node scripts/fetch-geodata.mjs",
     "pack:win": "node scripts/pack-win.mjs"
   },
-  "dependencies": {},
+  "dependencies": {
+    "yaml": "^2.8.2"
+  },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.10.1",

@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
 let logDirectory = ''
@@ -24,6 +24,10 @@ export function logFilePath(): string {
   return join(logDirectory, `app-${dayStamp(new Date())}.log`)
 }
 
+export function coreLogFilePath(): string {
+  return join(logDirectory, `core-${dayStamp(new Date())}.log`)
+}
+
 export function log(level: 'info' | 'warn' | 'error', message: string): void {
   const line = `${new Date().toISOString()} [${level.toUpperCase()}] ${message}\n`
   const stream = level === 'error' ? process.stderr : process.stdout
@@ -33,6 +37,15 @@ export function log(level: 'info' | 'warn' | 'error', message: string): void {
     appendFileSync(logFilePath(), line)
   } catch {
     // 日志写失败不影响主流程
+  }
+}
+
+export function logCoreEntry(line: string): void {
+  if (!logDirectory) return
+  try {
+    appendFileSync(coreLogFilePath(), `${line}\n`)
+  } catch {
+    // 内核日志写失败不影响主流程
   }
 }
 
@@ -46,4 +59,24 @@ export function readLogTail(maxLines: number): string {
   } catch {
     return ''
   }
+}
+
+export function cleanupLogs(keepDays: number): number {
+  if (!logDirectory || !existsSync(logDirectory)) return 0
+  const keepMs = Math.max(1, keepDays) * 24 * 60 * 60 * 1000
+  const cutoff = Date.now() - keepMs
+  let removed = 0
+  for (const name of readdirSync(logDirectory)) {
+    if (!/^(app|core)-.+\.log$/.test(name) && name !== 'core.log' && !/^selftest-/.test(name)) continue
+    const path = join(logDirectory, name)
+    try {
+      if (statSync(path).mtimeMs < cutoff) {
+        unlinkSync(path)
+        removed++
+      }
+    } catch {
+      // 单个文件清理失败跳过
+    }
+  }
+  return removed
 }

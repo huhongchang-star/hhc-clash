@@ -14,15 +14,55 @@ extraResources:
     to: tray@2x.png
   - from: resources/icon.png
     to: icon.png
+  - from: resources/mihomo/mihomo-win-x64.exe
+    to: mihomo/mihomo.exe
+  - from: resources/geodata
+    to: geodata
+  - from: resources/samples
+    to: samples
+  - from: resources/uninstall-cleanup.ps1
+    to: uninstall-cleanup.ps1
+  - from: LICENSE
+    to: LICENSE
+  - from: licenses
+    to: licenses
 extraFiles:
   - from: docs/acceptance
     to: acceptance
+  - from: resources/samples/direct-demo.yaml
+    to: samples/direct-demo.yaml
+  - from: LICENSE
+    to: LICENSE
+  - from: licenses
+    to: licenses
 win:
   executableName: hhc-clash
   icon: build/icon.png
+  signExecutable: false
   target:
     - target: zip
       arch:
         - x64
-artifactName: hhc-clash-${version}-win-${arch}.zip
+    - target: nsis
+      arch:
+        - x64
+artifactName: hhc-clash-${version}-win-${arch}.${ext}
+nsis:
+  artifactName: hhc-clash-${version}-win-${arch}-setup.${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: HHC Clash
+  uninstallDisplayName: HHC Clash
+  language: '2052'
+  installerLanguages:
+    - zh_CN
+  license: build/license.txt
+  include: build/installer.nsh
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
 compression: maximum
+toolsets:
+  nsis: "1.2.1"

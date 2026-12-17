@@ -55,7 +55,7 @@
         mihomo.exe
         ├── mixed-port 127.0.0.1:7890      ← 系统代理指向这里
         ├── external-controller 127.0.0.1:9090（随机 secret）
-        └── 配置由主进程写入 userData/runtime/config.yaml
+        └── 配置由主进程写入 userData/runtime/core/config.yaml
 ```
 
 **为什么内核用独立进程**：官方 release 直接复用，升级只换一个 exe；内核崩溃不拖垮 UI；mihomo 是 GPL-3.0，作为独立可执行文件分发，正文不静态链接。
@@ -113,7 +113,7 @@ hhc-clash/
 userData/
 ├── profiles/<id>.yaml      用户配置原件（只读，不手改）
 ├── profiles/<id>.meta.json 名称、来源 URL、最后更新时间
-├── runtime/config.yaml     每次启动由"原件 + 覆盖项"重新生成
+├── runtime/core/config.yaml  每次启动由"原件 + 覆盖项"重新生成
 ├── settings.json           UI 设置、上次选中配置、端口、自启开关
 ├── proxy.dirty             系统代理脏标记（存在即说明上次没正常还原）
 └── logs/
@@ -246,5 +246,5 @@ hhc-clash-service.exe (Windows 服务, SYSTEM)
 
 ## 13. 待确认
 
-1. M5 的 NSIS 安装包在哪台机器上打（远程 Windows 直连打包 / 本机装 wine）
-2. 是否需要代码签名（不签的话首次运行会被 SmartScreen 拦一次，需要点"仍要运行"）
+1. M5 安装包：本机 electron-builder 交叉打 NSIS；Wine 非必需（当前 macOS 走 UninstallerReader）
+2. 代码签名：本版不做；首次运行会被 SmartScreen 拦一次，需要点"仍要运行"

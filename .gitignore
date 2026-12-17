@@ -1,7 +1,9 @@
 node_modules/
 out/
 dist/
-resources/mihomo/*.exe
-resources/mihomo/*.gz
+resources/mihomo/*
+!resources/mihomo/.gitkeep
+resources/geodata/*
+!resources/geodata/.gitkeep
 .DS_Store
 *.log
