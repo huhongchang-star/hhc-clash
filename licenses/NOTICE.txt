@@ -2,7 +2,7 @@ HHC Clash 许可证与源码说明
 
 1. 本客户端（HHC Clash）
    许可证：MIT
-   源码：https://gitee.com/hu_hong_chang/hhc-clash
+   源码：https://github.com/huhongchang-star/hhc-clash
    文本：LICENSE
 
 2. 代理内核 mihomo

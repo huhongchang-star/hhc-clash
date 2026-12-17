@@ -3,9 +3,9 @@ import { log } from './logger'
 import type { AppUpdateSnapshot } from '../shared/types'
 
 export const DEFAULT_UPDATE_FEED =
-  'https://gitee.com/api/v5/repos/hu_hong_chang/hhc-clash/releases/latest'
-export const DEFAULT_UPDATE_PAGE = 'https://gitee.com/hu_hong_chang/hhc-clash/releases'
-export const APP_HOMEPAGE = 'https://gitee.com/hu_hong_chang/hhc-clash'
+  'https://api.github.com/repos/huhongchang-star/hhc-clash/releases/latest'
+export const DEFAULT_UPDATE_PAGE = 'https://github.com/huhongchang-star/hhc-clash/releases'
+export const APP_HOMEPAGE = 'https://github.com/huhongchang-star/hhc-clash'
 export const MIHOMO_SOURCE = 'https://github.com/MetaCubeX/mihomo'
 
 const TIMEOUT_MS = 15_000

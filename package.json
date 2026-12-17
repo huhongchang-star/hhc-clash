@@ -5,7 +5,7 @@
   "main": "./out/main/index.js",
   "author": "huhongchang",
   "license": "MIT",
-  "homepage": "https://gitee.com/hu_hong_chang/hhc-clash",
+  "homepage": "https://github.com/huhongchang-star/hhc-clash",
   "private": true,
   "scripts": {
     "dev": "electron-vite dev",

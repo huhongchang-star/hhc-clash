@@ -118,7 +118,7 @@ function checkUpdateCompare(): SelfTestCheck {
   const same = compareVersions('v1.0.0', '1.0.0')
   const older = compareVersions('0.1.0-m4', '1.0.0')
   const download = pickDownloadUrl({
-    html_url: 'https://gitee.com/hu_hong_chang/hhc-clash/releases/tag/v1.0.1',
+    html_url: 'https://github.com/huhongchang-star/hhc-clash/releases/tag/v1.0.1',
     assets: [
       { name: 'notes.txt', browser_download_url: 'https://example.com/notes.txt' },
       {

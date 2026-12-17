@@ -984,13 +984,13 @@ export default function App(): React.JSX.Element {
                 启动后自动检查新版本，发现新版本时弹出提示
               </label>
               <label className="mt-3 block text-xs text-slate-400">
-                更新源（留空则用 Gitee Releases）
+                更新源（留空则用 GitHub Releases）
                 <input
                   value={settings?.updateFeedUrl ?? ''}
                   onChange={(event) =>
                     setSettings((prev) => (prev ? { ...prev, updateFeedUrl: event.target.value } : prev))
                   }
-                  placeholder="https://gitee.com/api/v5/repos/hu_hong_chang/hhc-clash/releases/latest"
+                  placeholder="https://api.github.com/repos/huhongchang-star/hhc-clash/releases/latest"
                   className="mt-1 w-full rounded-md border border-ink-700 bg-ink-950 px-3 py-1.5 font-mono text-xs text-slate-200"
                 />
               </label>
@@ -1034,7 +1034,7 @@ export default function App(): React.JSX.Element {
                 本程序 MIT。内核 mihomo 为 GPL-3.0，以独立进程分发。
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button onClick={() => void window.hhc.openExternal('https://gitee.com/hu_hong_chang/hhc-clash')}>
+                <Button onClick={() => void window.hhc.openExternal('https://github.com/huhongchang-star/hhc-clash')}>
                   本程序源码
                 </Button>
                 <Button onClick={() => void window.hhc.openExternal('https://github.com/MetaCubeX/mihomo')}>
