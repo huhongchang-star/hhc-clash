@@ -53,7 +53,8 @@ export interface HhcApi {
   cleanupLogs: () => Promise<number>
   checkAppUpdate: () => Promise<AppUpdateSnapshot>
   getAppUpdate: () => Promise<AppUpdateSnapshot>
-  downloadAppUpdate: () => Promise<void>
+  downloadAppUpdate: () => Promise<AppUpdateSnapshot>
   onAppUpdate: (callback: (snapshot: AppUpdateSnapshot) => void) => () => void
+  onAppUpdatePrompt: (callback: (snapshot: AppUpdateSnapshot) => void) => () => void
   openExternal: (url: string) => Promise<void>
 }

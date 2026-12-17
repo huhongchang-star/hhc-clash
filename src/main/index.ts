@@ -313,9 +313,9 @@ function bootstrapGui(): void {
     }, 30_000)
     if (configs.getSettings().autoCheckAppUpdate) {
       setTimeout(() => {
-        void checkAppUpdate(configs?.getSettings().updateFeedUrl).then(async (snapshot) => {
+        void checkAppUpdate(configs?.getSettings().updateFeedUrl).then((snapshot) => {
           broadcast('update:changed', snapshot)
-          await promptAppUpdate(mainWindow, snapshot)
+          promptAppUpdate(mainWindow, snapshot)
         })
       }, 8_000)
     }

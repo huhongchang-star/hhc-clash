@@ -263,6 +263,8 @@ export default function App(): React.JSX.Element {
   const [settingsHint, setSettingsHint] = useState('')
   const [appUpdate, setAppUpdate] = useState<AppUpdateSnapshot | null>(null)
   const [updateBusy, setUpdateBusy] = useState(false)
+  const [updatePromptOpen, setUpdatePromptOpen] = useState(false)
+  const [updateActionBusy, setUpdateActionBusy] = useState(false)
 
   const refreshLog = useCallback(async () => {
     setLogText(await window.hhc.readLogTail(200))
@@ -324,6 +326,10 @@ export default function App(): React.JSX.Element {
       })
     })
     const offUpdate = window.hhc.onAppUpdate((snapshot) => setAppUpdate(snapshot))
+    const offPrompt = window.hhc.onAppUpdatePrompt((snapshot) => {
+      setAppUpdate(snapshot)
+      setUpdatePromptOpen(true)
+    })
     return () => {
       alive = false
       offState()
@@ -332,6 +338,7 @@ export default function App(): React.JSX.Element {
       offSysProxy()
       offTraffic()
       offUpdate()
+      offPrompt()
     }
   }, [appendCoreLog])
 
@@ -417,6 +424,19 @@ export default function App(): React.JSX.Element {
     }
   }, [])
 
+  const startAppUpdate = useCallback(async () => {
+    setUpdatePromptOpen(true)
+    setUpdateActionBusy(true)
+    setSettingsError('')
+    try {
+      setAppUpdate(await window.hhc.downloadAppUpdate())
+    } catch (error) {
+      setSettingsError((error as Error).message)
+    } finally {
+      setUpdateActionBusy(false)
+    }
+  }, [])
+
   const runCoreAction = useCallback(async (action: 'start' | 'stop' | 'restart') => {
     setCoreBusy(true)
     try {
@@ -464,8 +484,67 @@ export default function App(): React.JSX.Element {
   const coreActive = coreStatus === 'starting' || coreStatus === 'running' || coreStatus === 'stopping'
   const coreRunning = coreStatus === 'running'
 
+  const updatePhase = appUpdate?.phase ?? 'idle'
+  const updateLocked = updatePhase === 'downloading' || updatePhase === 'installing' || updateActionBusy
+
   return (
     <div className="flex h-full">
+      {updatePromptOpen && appUpdate?.hasUpdate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+          <div className="w-full max-w-md rounded-xl border border-ink-700 bg-ink-900 p-5 shadow-xl">
+            <div className="text-sm font-medium text-slate-100">发现新版本 {appUpdate.latest}</div>
+            <div className="mt-2 text-xs text-slate-400">
+              当前版本 {appUpdate.current}，点击下载后会自动安装并重启。
+            </div>
+            {appUpdate.notes && (
+              <pre className="mt-3 max-h-32 overflow-auto rounded-lg bg-ink-950 p-3 font-mono text-[11px] text-slate-400">
+                {appUpdate.notes}
+              </pre>
+            )}
+            {(updatePhase === 'downloading' || updatePhase === 'installing') && (
+              <div className="mt-4">
+                <div className="mb-1 flex items-center justify-between text-xs text-slate-400">
+                  <span>{updatePhase === 'installing' ? '正在安装并重启…' : '正在下载新版本…'}</span>
+                  <span className="font-mono">
+                    {updatePhase === 'installing'
+                      ? '100%'
+                      : appUpdate.total > 0
+                        ? `${appUpdate.percent}%`
+                        : formatBytes(appUpdate.received)}
+                  </span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-ink-950">
+                  <div
+                    className="h-full rounded-full bg-sky-400 transition-[width]"
+                    style={{
+                      width: `${updatePhase === 'installing' ? 100 : appUpdate.total > 0 ? appUpdate.percent : 8}%`
+                    }}
+                  />
+                </div>
+                {updatePhase === 'downloading' && (
+                  <div className="mt-1 text-[11px] text-slate-500">
+                    {formatBytes(appUpdate.received)}
+                    {appUpdate.total > 0 ? ` / ${formatBytes(appUpdate.total)}` : ''}
+                  </div>
+                )}
+              </div>
+            )}
+            {appUpdate.error && updatePhase === 'error' && (
+              <div className="mt-3 text-xs text-rose-300">{appUpdate.error}</div>
+            )}
+            <div className="mt-4 flex justify-end gap-2">
+              {!updateLocked && (
+                <Button onClick={() => setUpdatePromptOpen(false)}>稍后</Button>
+              )}
+              {updatePhase !== 'downloading' && updatePhase !== 'installing' && (
+                <Button disabled={updateLocked} onClick={() => void startAppUpdate()}>
+                  {updatePhase === 'error' ? '重试下载' : '下载'}
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       <aside className="flex w-52 shrink-0 flex-col border-r border-ink-800 bg-ink-900/80">
         <div className="px-4 py-4">
           <div className="text-sm font-semibold tracking-wide text-slate-100">HHC Clash</div>
@@ -1005,11 +1084,19 @@ export default function App(): React.JSX.Element {
                   {updateBusy ? '检查中…' : '检查更新'}
                 </Button>
                 {appUpdate?.hasUpdate && (
-                  <Button onClick={() => void window.hhc.downloadAppUpdate()}>下载安装包</Button>
+                  <Button
+                    disabled={updateLocked}
+                    onClick={() => {
+                      setUpdatePromptOpen(true)
+                      void startAppUpdate()
+                    }}
+                  >
+                    {updateLocked ? '更新中…' : '下载并安装'}
+                  </Button>
                 )}
                 {appUpdate?.downloadUrl && (
-                  <Button onClick={() => void window.hhc.openExternal(appUpdate.downloadUrl)}>
-                    {appUpdate.hasUpdate ? '打开下载链接' : '打开发布页'}
+                  <Button onClick={() => void window.hhc.openExternal('https://github.com/huhongchang-star/hhc-clash/releases')}>
+                    打开发布页
                   </Button>
                 )}
               </div>
@@ -1018,6 +1105,34 @@ export default function App(): React.JSX.Element {
                 {appUpdate?.latest ? ` · 远端 ${appUpdate.latest}` : ''}
                 {appUpdate?.hasUpdate ? ' · 有新版本' : appUpdate?.checkedAt && !appUpdate.error ? ' · 已是最新或暂无更高版本' : ''}
               </div>
+              {(updatePhase === 'downloading' || updatePhase === 'installing') && (
+                <div className="mt-3">
+                  <div className="mb-1 flex items-center justify-between text-xs text-slate-400">
+                    <span>{updatePhase === 'installing' ? '正在安装并重启…' : '正在下载新版本…'}</span>
+                    <span className="font-mono">
+                      {updatePhase === 'installing'
+                        ? '100%'
+                        : appUpdate && appUpdate.total > 0
+                          ? `${appUpdate.percent}%`
+                          : formatBytes(appUpdate?.received ?? 0)}
+                    </span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-ink-950">
+                    <div
+                      className="h-full rounded-full bg-sky-400 transition-[width]"
+                      style={{
+                        width: `${
+                          updatePhase === 'installing'
+                            ? 100
+                            : appUpdate && appUpdate.total > 0
+                              ? appUpdate.percent
+                              : 8
+                        }%`
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
               {appUpdate?.error && <div className="mt-1 text-xs text-amber-300">{appUpdate.error}</div>}
               {appUpdate?.notes && (
                 <pre className="mt-2 max-h-32 overflow-auto rounded-lg bg-ink-950 p-3 font-mono text-[11px] text-slate-400">

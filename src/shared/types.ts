@@ -143,6 +143,8 @@ export type AppSettingsPatch = Partial<
   >
 >
 
+export type AppUpdatePhase = 'idle' | 'available' | 'downloading' | 'installing' | 'error'
+
 export interface AppUpdateSnapshot {
   current: string
   latest: string | null
@@ -152,6 +154,11 @@ export interface AppUpdateSnapshot {
   feedUrl: string
   checkedAt: string | null
   error: string | null
+  phase: AppUpdatePhase
+  received: number
+  total: number
+  percent: number
+  localPath: string | null
 }
 
 export interface TrafficSample {

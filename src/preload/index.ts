@@ -44,6 +44,7 @@ const api: HhcApi = {
   getAppUpdate: () => ipcRenderer.invoke('update:snapshot'),
   downloadAppUpdate: () => ipcRenderer.invoke('update:download'),
   onAppUpdate: (callback) => subscribe('update:changed', callback),
+  onAppUpdatePrompt: (callback) => subscribe('update:prompt', callback),
   openExternal: (url) => ipcRenderer.invoke('app:open-external', url)
 }
 

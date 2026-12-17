@@ -1,6 +1,6 @@
 {
   "name": "hhc-clash",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "基于 Mihomo 的 Windows 代理客户端",
   "main": "./out/main/index.js",
   "author": "huhongchang",

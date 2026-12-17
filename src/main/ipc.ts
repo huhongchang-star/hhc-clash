@@ -8,7 +8,12 @@ import { resolveLicenseDir } from './licenses'
 import { cleanupLogs, log, logDirPath, logFilePath, readLogTail } from './logger'
 import { runSelfTest } from './selftest'
 import type { SystemProxyManager } from './sysproxy/manager'
-import { checkAppUpdate, getLastUpdateSnapshot, openUpdateDownload, promptAppUpdate } from './update'
+import {
+  checkAppUpdate,
+  downloadAndInstallUpdate,
+  getLastUpdateSnapshot,
+  promptAppUpdate
+} from './update'
 
 function appInfo(): AppInfo {
   return {
@@ -188,11 +193,11 @@ export function registerIpc(
   ipcMain.handle('update:check', async () => {
     const snapshot = await checkAppUpdate(configs.getSettings().updateFeedUrl)
     if (snapshot.hasUpdate) {
-      await promptAppUpdate(BrowserWindow.getFocusedWindow(), snapshot, true)
+      promptAppUpdate(BrowserWindow.getFocusedWindow(), snapshot, true)
     }
     return snapshot
   })
-  ipcMain.handle('update:download', () => openUpdateDownload())
+  ipcMain.handle('update:download', () => downloadAndInstallUpdate())
   ipcMain.handle('app:open-external', async (_event, url: string) => {
     if (typeof url !== 'string' || !url.trim()) throw new Error('链接为空')
     const parsed = new URL(url.trim())

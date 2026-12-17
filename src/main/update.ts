@@ -1,4 +1,9 @@
-import { app, BrowserWindow, dialog, net, shell } from 'electron'
+import { spawn } from 'node:child_process'
+import { createWriteStream, existsSync } from 'node:fs'
+import { mkdir, open, rename, rm, stat } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { finished } from 'node:stream/promises'
+import { app, BrowserWindow, net } from 'electron'
 import { log } from './logger'
 import type { AppUpdateSnapshot } from '../shared/types'
 
@@ -8,11 +13,13 @@ export const DEFAULT_UPDATE_PAGE = 'https://github.com/huhongchang-star/hhc-clas
 export const APP_HOMEPAGE = 'https://github.com/huhongchang-star/hhc-clash'
 export const MIHOMO_SOURCE = 'https://github.com/MetaCubeX/mihomo'
 
-const TIMEOUT_MS = 15_000
+const CHECK_TIMEOUT_MS = 15_000
+const DOWNLOAD_IDLE_MS = 60_000
 
 let lastSnapshot: AppUpdateSnapshot = emptySnapshot()
 let promptedVersion: string | null = null
-let prompting = false
+let downloading = false
+let downloadAbort: AbortController | null = null
 
 function emptySnapshot(): AppUpdateSnapshot {
   return {
@@ -23,7 +30,26 @@ function emptySnapshot(): AppUpdateSnapshot {
     downloadUrl: DEFAULT_UPDATE_PAGE,
     feedUrl: DEFAULT_UPDATE_FEED,
     checkedAt: null,
-    error: null
+    error: null,
+    phase: 'idle',
+    received: 0,
+    total: 0,
+    percent: 0,
+    localPath: null
+  }
+}
+
+function emitSnapshot(): void {
+  const snapshot = getLastUpdateSnapshot()
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) win.webContents.send('update:changed', snapshot)
+  }
+}
+
+function emitPrompt(): void {
+  const snapshot = getLastUpdateSnapshot()
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) win.webContents.send('update:prompt', snapshot)
   }
 }
 
@@ -117,7 +143,7 @@ function parseFeed(body: string): { version: string; notes: string; url: string 
 
 async function fetchText(url: string): Promise<string> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS)
   try {
     const response = await net.fetch(url, {
       method: 'GET',
@@ -138,56 +164,176 @@ async function fetchText(url: string): Promise<string> {
   }
 }
 
-export async function openUpdateDownload(url?: string): Promise<void> {
-  const target = (url || lastSnapshot.downloadUrl || DEFAULT_UPDATE_PAGE).trim()
-  const parsed = new URL(target)
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error('仅允许打开 http/https 链接')
+function isInstallerUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      parsed.pathname.toLowerCase().endsWith('.exe')
+    )
+  } catch {
+    return false
   }
-  await shell.openExternal(parsed.toString())
 }
 
-export async function promptAppUpdate(
-  win: BrowserWindow | null,
+function updateDir(): string {
+  return join(app.getPath('userData'), 'updates')
+}
+
+function installerPath(version: string): string {
+  return join(updateDir(), `hhc-clash-${version}-win-x64-setup.exe`)
+}
+
+function canSilentInstall(): boolean {
+  if (process.platform !== 'win32' || !app.isPackaged) return false
+  return existsSync(join(dirname(process.execPath), 'Uninstall hhc-clash.exe'))
+}
+
+function patchSnapshot(patch: Partial<AppUpdateSnapshot>): AppUpdateSnapshot {
+  lastSnapshot = { ...lastSnapshot, ...patch, current: app.getVersion() }
+  emitSnapshot()
+  return getLastUpdateSnapshot()
+}
+
+export function promptAppUpdate(
+  _win: BrowserWindow | null,
   snapshot: AppUpdateSnapshot = lastSnapshot,
   force = false
-): Promise<void> {
+): void {
   if (!snapshot.hasUpdate || !snapshot.latest) return
   if (!force && promptedVersion === snapshot.latest) return
-  if (prompting) return
-  prompting = true
   promptedVersion = snapshot.latest
+  emitPrompt()
+}
+
+async function downloadInstaller(url: string, dest: string): Promise<void> {
+  const part = `${dest}.part`
+  await mkdir(updateDir(), { recursive: true })
+  await rm(part, { force: true })
+  downloadAbort = new AbortController()
+  let idleTimer: NodeJS.Timeout | null = null
+  const bumpIdle = (): void => {
+    if (idleTimer) clearTimeout(idleTimer)
+    idleTimer = setTimeout(() => downloadAbort?.abort(), DOWNLOAD_IDLE_MS)
+  }
+  bumpIdle()
   try {
-    const detail = [
-      `当前版本 ${snapshot.current}，新版本 ${snapshot.latest}。`,
-      snapshot.notes ? snapshot.notes.slice(0, 800) : '点击下载后，请先退出本程序再运行安装包。',
-      '下载完成后请先退出本程序，再运行安装包覆盖安装。'
-    ].join('\n\n')
-    const options = {
-      type: 'info' as const,
-      title: '发现新版本',
-      message: `发现新版本 ${snapshot.latest}`,
-      detail,
-      buttons: ['下载', '稍后'],
-      defaultId: 0,
-      cancelId: 1,
-      noLink: true
+    const response = await net.fetch(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/octet-stream, */*',
+        'User-Agent': `hhc-clash/${app.getVersion()}`
+      },
+      signal: downloadAbort.signal,
+      bypassCustomProtocolHandlers: true
+    })
+    if (!response.ok) throw new Error(`下载失败 HTTP ${response.status}`)
+    if (!response.body) throw new Error('下载失败：空响应')
+    const total = Number.parseInt(response.headers.get('content-length') || '0', 10) || 0
+    const reader = response.body.getReader()
+    const file = createWriteStream(part)
+    let received = 0
+    let lastEmit = 0
+    patchSnapshot({ phase: 'downloading', received: 0, total, percent: 0, error: null, localPath: null })
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        if (!value || value.byteLength === 0) continue
+        bumpIdle()
+        received += value.byteLength
+        if (!file.write(Buffer.from(value))) {
+          await new Promise<void>((resolve, reject) => {
+            file.once('drain', resolve)
+            file.once('error', reject)
+          })
+        }
+        const now = Date.now()
+        if (now - lastEmit >= 200 || (total > 0 && received >= total)) {
+          lastEmit = now
+          const percent = total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 0
+          patchSnapshot({ phase: 'downloading', received, total, percent })
+        }
+      }
+      file.end()
+      await finished(file)
+    } catch (error) {
+      file.destroy()
+      throw error
     }
-    const result =
-      win && !win.isDestroyed()
-        ? await dialog.showMessageBox(win, options)
-        : await dialog.showMessageBox(options)
-    if (result.response === 0) {
-      await openUpdateDownload(snapshot.downloadUrl)
+    const info = await stat(part)
+    if (info.size < 2) throw new Error('安装包不完整')
+    if (total > 0 && info.size !== total) throw new Error('安装包大小不匹配')
+    const header = Buffer.alloc(2)
+    const handle = await open(part, 'r')
+    try {
+      await handle.read(header, 0, 2, 0)
+    } finally {
+      await handle.close()
     }
+    if (header[0] !== 0x4d || header[1] !== 0x5a) throw new Error('下载内容不是安装包')
+    await rm(dest, { force: true })
+    await rename(part, dest)
+    patchSnapshot({
+      phase: 'downloading',
+      received: info.size,
+      total: total || info.size,
+      percent: 100,
+      localPath: dest
+    })
   } catch (error) {
-    log('warn', `更新提示失败：${error instanceof Error ? error.message : String(error)}`)
+    await rm(part, { force: true })
+    if (downloadAbort?.signal.aborted) throw new Error('下载超时或已中断')
+    throw error
   } finally {
-    prompting = false
+    if (idleTimer) clearTimeout(idleTimer)
+    downloadAbort = null
+  }
+}
+
+function launchSilentInstaller(setupPath: string): void {
+  const installDir = dirname(process.execPath)
+  const child = spawn(setupPath, ['/S', '--updated', '--force-run', `/D=${installDir}`], {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true
+  })
+  child.unref()
+}
+
+export async function downloadAndInstallUpdate(): Promise<AppUpdateSnapshot> {
+  if (downloading) return getLastUpdateSnapshot()
+  if (!lastSnapshot.hasUpdate || !lastSnapshot.latest) {
+    throw new Error('当前没有可安装的新版本')
+  }
+  if (!isInstallerUrl(lastSnapshot.downloadUrl)) {
+    throw new Error('未找到安装包下载地址')
+  }
+  if (!canSilentInstall()) {
+    throw new Error('请使用 Windows 安装版更新')
+  }
+  downloading = true
+  const dest = installerPath(lastSnapshot.latest)
+  try {
+    log('info', `开始下载新版本 ${lastSnapshot.latest}`)
+    await downloadInstaller(lastSnapshot.downloadUrl, dest)
+    patchSnapshot({ phase: 'installing', percent: 100, localPath: dest, error: null })
+    log('info', `开始静默安装 ${dest}`)
+    launchSilentInstaller(dest)
+    setTimeout(() => app.quit(), 400)
+    return getLastUpdateSnapshot()
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    patchSnapshot({ phase: 'error', error: message })
+    log('warn', `应用更新失败：${message}`)
+    throw error instanceof Error ? error : new Error(message)
+  } finally {
+    downloading = false
   }
 }
 
 export async function checkAppUpdate(feedUrl?: string): Promise<AppUpdateSnapshot> {
+  if (downloading || lastSnapshot.phase === 'installing') return getLastUpdateSnapshot()
   const current = app.getVersion()
   const feed = feedUrl?.trim() || DEFAULT_UPDATE_FEED
   const checkedAt = new Date().toISOString()
@@ -200,43 +346,48 @@ export async function checkAppUpdate(feedUrl?: string): Promise<AppUpdateSnapsho
     const info = parseFeed(body)
     if (!info) {
       lastSnapshot = {
+        ...emptySnapshot(),
         current,
-        latest: null,
-        hasUpdate: false,
-        notes: '',
-        downloadUrl: DEFAULT_UPDATE_PAGE,
         feedUrl: feed,
         checkedAt,
-        error: '无法解析更新信息'
+        error: '无法解析更新信息',
+        phase: 'error'
       }
+      emitSnapshot()
       return getLastUpdateSnapshot()
     }
+    const latest = info.version.replace(/^v/i, '')
     const hasUpdate = compareVersions(info.version, current) > 0
     lastSnapshot = {
       current,
-      latest: info.version.replace(/^v/i, ''),
+      latest,
       hasUpdate,
       notes: info.notes.slice(0, 2000),
       downloadUrl: info.url,
       feedUrl: feed,
       checkedAt,
-      error: null
+      error: null,
+      phase: hasUpdate ? 'available' : 'idle',
+      received: 0,
+      total: 0,
+      percent: 0,
+      localPath: null
     }
     log('info', hasUpdate ? `发现新版本 ${lastSnapshot.latest}` : `当前已是最新 ${current}`)
+    emitSnapshot()
     return getLastUpdateSnapshot()
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     lastSnapshot = {
+      ...emptySnapshot(),
       current,
-      latest: null,
-      hasUpdate: false,
-      notes: '',
-      downloadUrl: DEFAULT_UPDATE_PAGE,
       feedUrl: feed,
       checkedAt,
-      error: message
+      error: message,
+      phase: 'error'
     }
     log('warn', `检查更新失败：${message}`)
+    emitSnapshot()
     return getLastUpdateSnapshot()
   }
 }

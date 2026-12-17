@@ -114,21 +114,21 @@ function checkLicenses(): SelfTestCheck {
 }
 
 function checkUpdateCompare(): SelfTestCheck {
-  const newer = compareVersions('1.0.1', '1.0.0')
-  const same = compareVersions('v1.0.0', '1.0.0')
-  const older = compareVersions('0.1.0-m4', '1.0.0')
+  const newer = compareVersions('1.0.2', '1.0.1')
+  const same = compareVersions('v1.0.1', '1.0.1')
+  const older = compareVersions('1.0.0', '1.0.1')
   const download = pickDownloadUrl({
-    html_url: 'https://github.com/huhongchang-star/hhc-clash/releases/tag/v1.0.1',
+    html_url: 'https://github.com/huhongchang-star/hhc-clash/releases/tag/v1.0.2',
     assets: [
       { name: 'notes.txt', browser_download_url: 'https://example.com/notes.txt' },
       {
-        name: 'hhc-clash-1.0.1-win-x64-setup.exe',
+        name: 'hhc-clash-1.0.2-win-x64-setup.exe',
         browser_download_url: 'https://example.com/setup.exe'
       }
     ]
   })
   if (newer === 1 && same === 0 && older === -1 && download === 'https://example.com/setup.exe') {
-    return { name: '版本比较', status: 'pass', detail: '1.0.1 > 1.0.0 > 0.1.0-m4，可识别安装包附件' }
+    return { name: '版本比较', status: 'pass', detail: '1.0.2 > 1.0.1 > 1.0.0，可识别安装包附件' }
   }
   return {
     name: '版本比较',
