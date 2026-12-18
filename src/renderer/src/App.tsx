@@ -528,9 +528,9 @@ export default function App(): React.JSX.Element {
                 : ' 这是完整更新，需要下载安装包。'}
             </div>
             {appUpdate.notes && (
-              <pre className="mt-3 max-h-32 overflow-auto rounded-lg bg-ink-950 p-3 font-mono text-[11px] text-slate-400">
+              <div className="mt-3 max-h-32 overflow-x-hidden overflow-y-auto rounded-lg bg-ink-950 p-3 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap text-slate-400">
                 {appUpdate.notes}
-              </pre>
+              </div>
             )}
             {(updatePhase === 'downloading' || updatePhase === 'installing') && (
               <div className="mt-4">
@@ -1250,9 +1250,9 @@ export default function App(): React.JSX.Element {
               )}
               {appUpdate?.error && <div className="mt-1 text-xs text-amber-300">{appUpdate.error}</div>}
               {appUpdate?.notes && (
-                <pre className="mt-2 max-h-32 overflow-auto rounded-lg bg-ink-950 p-3 font-mono text-[11px] text-slate-400">
+                <div className="mt-2 max-h-32 overflow-x-hidden overflow-y-auto rounded-lg bg-ink-950 p-3 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap text-slate-400">
                   {appUpdate.notes}
-                </pre>
+                </div>
               )}
             </Card>
 

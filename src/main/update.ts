@@ -449,8 +449,18 @@ function launchSilentInstaller(setupPath: string): void {
 }
 
 function safePatchPath(relativePath: string): string {
-  const normalized = relativePath.replaceAll('\\', '/')
-  if (!normalized.startsWith('resources/') || normalized.includes('..')) {
+  const normalized = relativePath.replaceAll('\\', '/').replace(/^\/+/, '')
+  if (
+    normalized.includes('..') ||
+    normalized.includes('\\') ||
+    !(
+      normalized.startsWith('resources/') ||
+      normalized.startsWith('acceptance/') ||
+      normalized.startsWith('licenses/') ||
+      normalized.startsWith('samples/') ||
+      normalized === 'LICENSE'
+    )
+  ) {
     throw new Error(`补丁路径非法：${relativePath}`)
   }
   return normalized

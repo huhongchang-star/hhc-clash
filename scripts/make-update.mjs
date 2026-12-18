@@ -64,6 +64,11 @@ function isPatchable(path) {
   return PATCHABLE.some((rule) => rule.test(path))
 }
 
+// 1.0.3 客户端只接受 resources/ 下路径，补丁包只打这类文件
+function isClientPatchPath(path) {
+  return path.startsWith('resources/') && isPatchable(path)
+}
+
 function hashTree(dir) {
   const files = {}
   for (const path of walk(dir).sort()) {
@@ -116,9 +121,18 @@ function classify(previous, currentFiles, electron) {
     }
   }
   const changed = [...paths]
-    .filter((path) => isPatchable(path) && previousFiles[path] !== currentFiles[path])
+    .filter((path) => isClientPatchPath(path) && previousFiles[path] !== currentFiles[path])
     .sort()
   if (changed.length === 0) {
+    const other = [...paths].filter(
+      (path) =>
+        !SHELL_STAMP_ONLY.has(path) &&
+        previousFiles[path] !== currentFiles[path] &&
+        !isClientPatchPath(path)
+    )
+    if (other.length > 0) {
+      return { kind: 'full', reason: `非客户端补丁文件变化：${other[0]}` }
+    }
     return { kind: 'full', reason: '未发现可打补丁的文件变化' }
   }
   return { kind: 'patch', reason: `仅资源变化 ${changed.length} 个文件`, changed }
