@@ -332,6 +332,16 @@ export function promptAppUpdate(
   emitPrompt()
 }
 
+async function withNoAsar<T>(fn: () => Promise<T>): Promise<T> {
+  const previous = process.noAsar
+  process.noAsar = true
+  try {
+    return await fn()
+  } finally {
+    process.noAsar = previous
+  }
+}
+
 async function sha256File(file: string): Promise<string> {
   const hash = createHash('sha256')
   const stream = createReadStream(file)
@@ -491,8 +501,10 @@ function expandArchiveWithPowerShell(zipPath: string, stageDir: string): Promise
 }
 
 async function extractPatch(zipPath: string, stageDir: string): Promise<void> {
-  await rm(stageDir, { recursive: true, force: true })
-  await mkdir(stageDir, { recursive: true })
+  await withNoAsar(async () => {
+    await rm(stageDir, { recursive: true, force: true })
+    await mkdir(stageDir, { recursive: true })
+  })
   // 优先 tar（Win10+），避免 Expand-Archive 解压部分 zip 时文件体积异常
   const tarOk = await new Promise<boolean>((resolve) => {
     const tar = spawn('tar.exe', ['-xf', zipPath, '-C', stageDir], { windowsHide: true })
@@ -503,17 +515,19 @@ async function extractPatch(zipPath: string, stageDir: string): Promise<void> {
 }
 
 async function verifyPatchFiles(stageDir: string, files: PatchFile[]): Promise<void> {
-  for (const file of files) {
-    const relativePath = safePatchPath(file.path)
-    const target = join(stageDir, relativePath)
-    if (!existsSync(target)) throw new Error(`补丁缺少文件：${relativePath}`)
-    const info = await stat(target)
-    if (file.size > 0 && info.size !== file.size) {
-      throw new Error(`补丁文件大小不匹配：${relativePath}（期望 ${file.size}，实际 ${info.size}）`)
+  await withNoAsar(async () => {
+    for (const file of files) {
+      const relativePath = safePatchPath(file.path)
+      const target = join(stageDir, relativePath)
+      if (!existsSync(target)) throw new Error(`补丁缺少文件：${relativePath}`)
+      const info = await stat(target)
+      if (file.size > 0 && info.size !== file.size) {
+        throw new Error(`补丁文件大小不匹配：${relativePath}（期望 ${file.size}，实际 ${info.size}）`)
+      }
+      const actual = await sha256File(target)
+      if (actual !== file.sha256) throw new Error(`补丁文件校验失败：${relativePath}`)
     }
-    const actual = await sha256File(target)
-    if (actual !== file.sha256) throw new Error(`补丁文件校验失败：${relativePath}`)
-  }
+  })
 }
 
 function launchPatchApply(stageDir: string): void {
@@ -557,7 +571,8 @@ async function applyPatchUpdate(version: string): Promise<void> {
   const patch = lastManifest?.patch
   if (!patch) throw new Error('未找到补丁包')
   const zipPath = patchZipPath(version)
-  const stageDir = patchStageDir(version)
+  // 每次用新目录，避免上次残留的 .asar 被 Electron 占用导致 EBUSY
+  const stageDir = join(updateDir(), `stage-${version}-${Date.now()}`)
   log('info', `开始下载小版本补丁 ${version}`)
   await downloadFile(patch.url, zipPath, 'zip', patch.sha256)
   patchSnapshot({ phase: 'installing', percent: 100, localPath: zipPath, error: null, updateKind: 'patch' })
