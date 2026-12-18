@@ -246,6 +246,7 @@ function bootstrapGui(): void {
 
   app.whenReady().then(() => {
     app.setAppUserModelId(APP_ID)
+    Menu.setApplicationMenu(null)
     prepareLogging()
     const userDataDir = app.getPath('userData')
     configs = new ConfigStore(userDataDir, (snapshot) => {

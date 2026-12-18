@@ -100,13 +100,32 @@ function formatTime(iso: string): string {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
-function formatLogLine(entry: CoreLogEntry): string {
-  return `${formatTime(entry.time)} [${entry.source}/${entry.level.toUpperCase()}] ${entry.text}`
+function logLevelClass(level: CoreLogEntry['level']): string {
+  if (level === 'error') return 'text-rose-400'
+  if (level === 'warn') return 'text-amber-400'
+  if (level === 'debug') return 'text-slate-500'
+  return 'text-sky-400'
+}
+
+function shortenLogText(text: string): string {
+  // 去掉 mihomo stdout 里重复的长 ISO 时间与 level 前缀
+  return text
+    .replace(/^time="[^"]+"\s+level=\w+\s+msg="/, '')
+    .replace(/"$/, '')
+    .trim() || text
 }
 
 function formatDelay(delay: number | null | undefined): string {
   if (delay == null || delay <= 0) return '—'
   return `${delay} ms`
+}
+
+// Surge 风格：≤100 绿，≤300 黄，更高红
+function delayColorClass(delay: number | null | undefined): string {
+  if (delay == null || delay <= 0) return 'text-slate-500'
+  if (delay <= 100) return 'text-emerald-400'
+  if (delay <= 300) return 'text-amber-400'
+  return 'text-rose-400'
 }
 
 function formatBytes(value: number): string {
@@ -165,12 +184,12 @@ function Card({
   children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <section className="rounded-xl border border-ink-700 bg-ink-900/60 p-4">
+    <section className="min-w-0 rounded-xl border border-ink-700 bg-ink-900/60 p-4">
       <header className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-sm font-medium text-slate-200">{title}</h2>
         {extra}
       </header>
-      {children}
+      <div className="min-w-0">{children}</div>
     </section>
   )
 }
@@ -232,21 +251,42 @@ function LogPanel({
   logs: CoreLogEntry[]
   className: string
 }): React.JSX.Element {
-  const containerRef = useRef<HTMLPreElement | null>(null)
+  const containerRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     const element = containerRef.current
     if (element) element.scrollTop = element.scrollHeight
   }, [logs])
 
-  const text = logs.map(formatLogLine).join('\n')
   return (
-    <pre
+    <div
       ref={containerRef}
-      className={`overflow-auto rounded-lg bg-ink-950 p-3 font-mono text-[11px] leading-relaxed text-slate-400 ${className}`}
+      className={`min-w-0 overflow-x-hidden overflow-y-auto rounded-lg bg-ink-950 px-3 py-2 font-mono text-[12px] ${className}`}
     >
-      {text || '暂无内核日志'}
-    </pre>
+      {logs.length === 0 ? (
+        <div className="py-6 text-center text-slate-500">暂无内核日志</div>
+      ) : (
+        <div className="flex min-w-0 flex-col gap-1.5">
+          {logs.map((entry, index) => (
+            <div
+              key={`${entry.time}-${index}`}
+              className="min-w-0 rounded-md px-2 py-1.5 leading-5 odd:bg-ink-900/40"
+            >
+              <div className="mb-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+                <span className="text-slate-500">{formatTime(entry.time)}</span>
+                <span className={`font-medium uppercase ${logLevelClass(entry.level)}`}>
+                  {entry.level}
+                </span>
+                <span className="text-slate-600">{entry.source}</span>
+              </div>
+              <div className="break-all whitespace-pre-wrap text-slate-300">
+                {shortenLogText(entry.text)}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -579,7 +619,6 @@ export default function App(): React.JSX.Element {
       <aside className="flex w-52 shrink-0 flex-col border-r border-ink-800 bg-ink-900/80">
         <div className="px-4 py-4">
           <div className="text-sm font-semibold tracking-wide text-slate-100">HHC Clash</div>
-          <div className="mt-0.5 font-mono text-xs text-slate-500">v{info?.version ?? '—'}</div>
         </div>
         <nav className="flex flex-col gap-1 px-2">
           {NAV.map((item) => {
@@ -607,7 +646,7 @@ export default function App(): React.JSX.Element {
         </div>
       </aside>
 
-      <main className="flex-1 overflow-y-auto p-5">
+      <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-5">
         <div className="mb-4">
           <h1 className="text-base font-semibold text-slate-100">{current?.label}</h1>
         </div>
@@ -617,7 +656,7 @@ export default function App(): React.JSX.Element {
             title="实时内核日志"
             extra={<span className="text-xs text-slate-500">保留最近 500 条</span>}
           >
-            <LogPanel logs={coreLogs} className="h-[460px]" />
+            <LogPanel logs={coreLogs} className="h-[min(70vh,560px)]" />
           </Card>
         ) : active === 'profiles' ? (
           <div className="flex flex-col gap-4">
@@ -924,7 +963,7 @@ export default function App(): React.JSX.Element {
                           } disabled:cursor-not-allowed disabled:opacity-60`}
                         >
                           <span>{name}</span>
-                          <span className="font-mono text-[11px] text-slate-500">
+                          <span className={`font-mono text-[11px] ${delayColorClass(delayValue)}`}>
                             {formatDelay(delayValue)}
                           </span>
                         </button>
@@ -1561,7 +1600,7 @@ export default function App(): React.JSX.Element {
             </Card>
 
             <Card title="应用日志" extra={<Button onClick={refreshLog}>刷新</Button>}>
-              <pre className="max-h-64 overflow-auto rounded-lg bg-ink-950 p-3 font-mono text-[11px] leading-relaxed text-slate-400">
+              <pre className="max-h-64 min-w-0 overflow-x-hidden overflow-y-auto rounded-lg bg-ink-950 p-3 font-mono text-[11px] leading-relaxed break-all whitespace-pre-wrap text-slate-400">
                 {logText || '暂无日志'}
               </pre>
             </Card>
