@@ -495,6 +495,9 @@ export default function App(): React.JSX.Element {
             <div className="text-sm font-medium text-slate-100">发现新版本 {appUpdate.latest}</div>
             <div className="mt-2 text-xs text-slate-400">
               当前版本 {appUpdate.current}，点击下载后会自动安装并重启。
+              {appUpdate.updateKind === 'patch'
+                ? ` 这是小版本更新${appUpdate.downloadSize > 0 ? `，约 ${formatBytes(appUpdate.downloadSize)}` : ''}。`
+                : ' 这是完整更新，需要下载安装包。'}
             </div>
             {appUpdate.notes && (
               <pre className="mt-3 max-h-32 overflow-auto rounded-lg bg-ink-950 p-3 font-mono text-[11px] text-slate-400">
@@ -1103,7 +1106,11 @@ export default function App(): React.JSX.Element {
               <div className="mt-3 text-xs text-slate-400">
                 当前 {appUpdate?.current ?? info?.version ?? '—'}
                 {appUpdate?.latest ? ` · 远端 ${appUpdate.latest}` : ''}
-                {appUpdate?.hasUpdate ? ' · 有新版本' : appUpdate?.checkedAt && !appUpdate.error ? ' · 已是最新或暂无更高版本' : ''}
+                {appUpdate?.hasUpdate
+                  ? ` · 有新版本${appUpdate.updateKind === 'patch' ? ' · 小版本' : appUpdate.updateKind === 'full' ? ' · 完整包' : ''}`
+                  : appUpdate?.checkedAt && !appUpdate.error
+                    ? ' · 已是最新或暂无更高版本'
+                    : ''}
               </div>
               {(updatePhase === 'downloading' || updatePhase === 'installing') && (
                 <div className="mt-3">

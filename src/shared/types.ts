@@ -144,6 +144,7 @@ export type AppSettingsPatch = Partial<
 >
 
 export type AppUpdatePhase = 'idle' | 'available' | 'downloading' | 'installing' | 'error'
+export type AppUpdateKind = 'patch' | 'full'
 
 export interface AppUpdateSnapshot {
   current: string
@@ -159,6 +160,8 @@ export interface AppUpdateSnapshot {
   total: number
   percent: number
   localPath: string | null
+  updateKind: AppUpdateKind | null
+  downloadSize: number
 }
 
 export interface TrafficSample {

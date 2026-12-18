@@ -21,6 +21,7 @@ if (!existsSync(join(root, 'build', 'icon.png')) || !existsSync(join(root, 'reso
 
 run('node', ['scripts/fetch-core.mjs', '--platform', 'win'])
 run('node', ['scripts/fetch-geodata.mjs'])
+run('node', ['scripts/write-runtime.mjs'])
 run('npm', ['run', 'build'])
 run('npm', ['exec', '--', 'electron-builder', '--win', '--x64', ...(dirOnly ? ['--dir'] : [])])
 
@@ -31,12 +32,16 @@ if (!dirOnly) {
     console.error(`未生成 NSIS 安装包：${setup}`)
     process.exit(1)
   }
+  run('node', ['scripts/make-update.mjs'])
 }
 
 const dist = join(root, 'dist')
 if (existsSync(dist)) {
   const artifacts = readdirSync(dist).filter(
-    (name) => name.endsWith('.zip') || name.endsWith('-setup.exe')
+    (name) =>
+      name.endsWith('.zip') ||
+      name.endsWith('-setup.exe') ||
+      name.endsWith('-update.json')
   )
   for (const name of artifacts) console.log(`产物：dist/${name}`)
 }

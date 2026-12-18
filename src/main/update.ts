@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process'
-import { createWriteStream, existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { createReadStream, createWriteStream, existsSync, readFileSync } from 'node:fs'
 import { mkdir, open, rename, rm, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { finished } from 'node:stream/promises'
 import { app, BrowserWindow, net } from 'electron'
 import { log } from './logger'
-import type { AppUpdateSnapshot } from '../shared/types'
+import type { AppUpdateKind, AppUpdateSnapshot } from '../shared/types'
 
 export const DEFAULT_UPDATE_FEED =
   'https://api.github.com/repos/huhongchang-star/hhc-clash/releases/latest'
@@ -16,7 +17,22 @@ export const MIHOMO_SOURCE = 'https://github.com/MetaCubeX/mihomo'
 const CHECK_TIMEOUT_MS = 15_000
 const DOWNLOAD_IDLE_MS = 60_000
 
+interface PatchFile {
+  path: string
+  sha256: string
+  size: number
+}
+
+interface UpdateManifest {
+  version: string
+  kind: AppUpdateKind
+  runtime: { electron: string }
+  full: { name: string; sha256: string; size: number; url: string }
+  patch: { name: string; sha256: string; size: number; url: string; files: PatchFile[] } | null
+}
+
 let lastSnapshot: AppUpdateSnapshot = emptySnapshot()
+let lastManifest: UpdateManifest | null = null
 let promptedVersion: string | null = null
 let downloading = false
 let downloadAbort: AbortController | null = null
@@ -35,7 +51,9 @@ function emptySnapshot(): AppUpdateSnapshot {
     received: 0,
     total: 0,
     percent: 0,
-    localPath: null
+    localPath: null,
+    updateKind: null,
+    downloadSize: 0
   }
 }
 
@@ -99,7 +117,7 @@ function fileUrl(record: Record<string, unknown>): string {
   return pickString(record, ['browser_download_url', 'download_url', 'url'])
 }
 
-export function pickDownloadUrl(record: Record<string, unknown>): string {
+function listAssets(record: Record<string, unknown>): Record<string, unknown>[] {
   const lists = [record.assets, record.attach_files, record.files]
   const files: Record<string, unknown>[] = []
   for (const list of lists) {
@@ -109,6 +127,11 @@ export function pickDownloadUrl(record: Record<string, unknown>): string {
       if (file) files.push(file)
     }
   }
+  return files
+}
+
+export function pickDownloadUrl(record: Record<string, unknown>): string {
+  const files = listAssets(record)
   const setup = files.find((file) => fileName(file).includes('setup') && fileName(file).endsWith('.exe'))
   const exe = files.find((file) => fileName(file).endsWith('.exe'))
   const chosen = setup ?? exe
@@ -117,7 +140,12 @@ export function pickDownloadUrl(record: Record<string, unknown>): string {
   return pickString(record, ['url', 'html_url', 'htmlUrl', 'downloadUrl']) || DEFAULT_UPDATE_PAGE
 }
 
-function parseFeed(body: string): { version: string; notes: string; url: string } | null {
+function pickManifestUrl(record: Record<string, unknown>): string {
+  const asset = listAssets(record).find((file) => fileName(file).endsWith('-update.json'))
+  return asset ? fileUrl(asset) : ''
+}
+
+function parseFeed(body: string): { version: string; notes: string; url: string; manifestUrl: string } | null {
   const trimmed = body.trim()
   if (!trimmed) return null
   try {
@@ -131,12 +159,13 @@ function parseFeed(body: string): { version: string; notes: string; url: string 
       return {
         version,
         notes: pickString(record, ['notes', 'body', 'changelog', 'description']),
-        url: pickDownloadUrl(record)
+        url: pickDownloadUrl(record),
+        manifestUrl: pickManifestUrl(record)
       }
     }
   } catch {
     const match = trimmed.match(/v?\d+\.\d+\.\d+[0-9A-Za-z.-]*/)
-    if (match) return { version: match[0], notes: '', url: DEFAULT_UPDATE_PAGE }
+    if (match) return { version: match[0], notes: '', url: DEFAULT_UPDATE_PAGE, manifestUrl: '' }
   }
   return null
 }
@@ -164,13 +193,19 @@ async function fetchText(url: string): Promise<string> {
   }
 }
 
+function isHttpUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 function isInstallerUrl(url: string): boolean {
   try {
     const parsed = new URL(url)
-    return (
-      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
-      parsed.pathname.toLowerCase().endsWith('.exe')
-    )
+    return isHttpUrl(url) && parsed.pathname.toLowerCase().endsWith('.exe')
   } catch {
     return false
   }
@@ -184,9 +219,100 @@ function installerPath(version: string): string {
   return join(updateDir(), `hhc-clash-${version}-win-x64-setup.exe`)
 }
 
+function patchZipPath(version: string): string {
+  return join(updateDir(), `hhc-clash-${version}-win-x64-patch.zip`)
+}
+
+function patchStageDir(version: string): string {
+  return join(updateDir(), `stage-${version}`)
+}
+
+function installDir(): string {
+  return dirname(process.execPath)
+}
+
+function resourcesDir(): string {
+  return app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources')
+}
+
 function canSilentInstall(): boolean {
   if (process.platform !== 'win32' || !app.isPackaged) return false
-  return existsSync(join(dirname(process.execPath), 'Uninstall hhc-clash.exe'))
+  return existsSync(join(installDir(), 'Uninstall hhc-clash.exe'))
+}
+
+function readLocalRuntime(): { electron: string } | null {
+  const file = join(resourcesDir(), 'runtime.json')
+  if (!existsSync(file)) return null
+  try {
+    const raw = JSON.parse(readFileSync(file, 'utf8')) as { electron?: string }
+    return typeof raw.electron === 'string' ? { electron: raw.electron } : null
+  } catch {
+    return null
+  }
+}
+
+function parseManifest(body: string, assets: Record<string, unknown>[]): UpdateManifest | null {
+  try {
+    const raw = asRecord(JSON.parse(body) as unknown)
+    if (!raw) return null
+    const version = pickString(raw, ['version'])
+    const kind = raw.kind === 'patch' ? 'patch' : raw.kind === 'full' ? 'full' : null
+    const runtime = asRecord(raw.runtime)
+    const full = asRecord(raw.full)
+    if (!version || !kind || !runtime || !full) return null
+    const fullName = pickString(full, ['name'])
+    const fullAsset = assets.find((item) => fileName(item) === fullName.toLowerCase())
+    const fullUrl = fullAsset ? fileUrl(fullAsset) : ''
+    if (!fullName || !fullUrl) return null
+    let patch: UpdateManifest['patch'] = null
+    const patchRaw = asRecord(raw.patch)
+    if (kind === 'patch' && patchRaw) {
+      const patchName = pickString(patchRaw, ['name'])
+      const patchAsset = assets.find((item) => fileName(item) === patchName.toLowerCase())
+      const patchUrl = patchAsset ? fileUrl(patchAsset) : ''
+      const files: PatchFile[] = []
+      if (Array.isArray(patchRaw.files)) {
+        for (const item of patchRaw.files) {
+          const file = asRecord(item)
+          if (!file) continue
+          const path = pickString(file, ['path'])
+          const sha256 = pickString(file, ['sha256'])
+          const size = typeof file.size === 'number' ? file.size : 0
+          if (path && sha256) files.push({ path, sha256, size })
+        }
+      }
+      if (patchName && patchUrl && files.length > 0) {
+        patch = {
+          name: patchName,
+          sha256: pickString(patchRaw, ['sha256']),
+          size: typeof patchRaw.size === 'number' ? patchRaw.size : 0,
+          url: patchUrl,
+          files
+        }
+      }
+    }
+    return {
+      version,
+      kind: patch ? 'patch' : 'full',
+      runtime: { electron: pickString(runtime, ['electron']) },
+      full: {
+        name: fullName,
+        sha256: pickString(full, ['sha256']),
+        size: typeof full.size === 'number' ? full.size : 0,
+        url: fullUrl
+      },
+      patch
+    }
+  } catch {
+    return null
+  }
+}
+
+function chooseUpdateKind(manifest: UpdateManifest | null): AppUpdateKind {
+  if (!manifest || manifest.kind !== 'patch' || !manifest.patch) return 'full'
+  const local = readLocalRuntime()
+  if (!local || !manifest.runtime.electron || local.electron !== manifest.runtime.electron) return 'full'
+  return 'patch'
 }
 
 function patchSnapshot(patch: Partial<AppUpdateSnapshot>): AppUpdateSnapshot {
@@ -206,7 +332,20 @@ export function promptAppUpdate(
   emitPrompt()
 }
 
-async function downloadInstaller(url: string, dest: string): Promise<void> {
+async function sha256File(file: string): Promise<string> {
+  const hash = createHash('sha256')
+  const stream = createReadStream(file)
+  stream.on('data', (chunk) => hash.update(chunk))
+  await finished(stream)
+  return hash.digest('hex')
+}
+
+async function downloadFile(
+  url: string,
+  dest: string,
+  expect: 'exe' | 'zip',
+  expectedSha256?: string
+): Promise<void> {
   const part = `${dest}.part`
   await mkdir(updateDir(), { recursive: true })
   await rm(part, { force: true })
@@ -262,8 +401,8 @@ async function downloadInstaller(url: string, dest: string): Promise<void> {
       throw error
     }
     const info = await stat(part)
-    if (info.size < 2) throw new Error('安装包不完整')
-    if (total > 0 && info.size !== total) throw new Error('安装包大小不匹配')
+    if (info.size < 2) throw new Error('下载文件不完整')
+    if (total > 0 && info.size !== total) throw new Error('下载文件大小不匹配')
     const header = Buffer.alloc(2)
     const handle = await open(part, 'r')
     try {
@@ -271,7 +410,16 @@ async function downloadInstaller(url: string, dest: string): Promise<void> {
     } finally {
       await handle.close()
     }
-    if (header[0] !== 0x4d || header[1] !== 0x5a) throw new Error('下载内容不是安装包')
+    if (expect === 'exe' && (header[0] !== 0x4d || header[1] !== 0x5a)) {
+      throw new Error('下载内容不是安装包')
+    }
+    if (expect === 'zip' && (header[0] !== 0x50 || header[1] !== 0x4b)) {
+      throw new Error('下载内容不是补丁包')
+    }
+    if (expectedSha256) {
+      const actual = await sha256File(part)
+      if (actual !== expectedSha256) throw new Error('下载文件校验失败')
+    }
     await rm(dest, { force: true })
     await rename(part, dest)
     patchSnapshot({
@@ -292,8 +440,7 @@ async function downloadInstaller(url: string, dest: string): Promise<void> {
 }
 
 function launchSilentInstaller(setupPath: string): void {
-  const installDir = dirname(process.execPath)
-  const child = spawn(setupPath, ['/S', '--updated', '--force-run', `/D=${installDir}`], {
+  const child = spawn(setupPath, ['/S', '--updated', '--force-run', `/D=${installDir()}`], {
     detached: true,
     stdio: 'ignore',
     windowsHide: true
@@ -301,25 +448,114 @@ function launchSilentInstaller(setupPath: string): void {
   child.unref()
 }
 
+function safePatchPath(relativePath: string): string {
+  const normalized = relativePath.replaceAll('\\', '/')
+  if (!normalized.startsWith('resources/') || normalized.includes('..')) {
+    throw new Error(`补丁路径非法：${relativePath}`)
+  }
+  return normalized
+}
+
+async function extractPatch(zipPath: string, stageDir: string): Promise<void> {
+  await rm(stageDir, { recursive: true, force: true })
+  await mkdir(stageDir, { recursive: true })
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-Command',
+        `Expand-Archive -LiteralPath '${zipPath.replaceAll("'", "''")}' -DestinationPath '${stageDir.replaceAll("'", "''")}' -Force`
+      ],
+      { windowsHide: true }
+    )
+    child.on('error', reject)
+    child.on('exit', (code) => {
+      if (code === 0) resolve()
+      else reject(new Error(`解压补丁失败：${code ?? 'unknown'}`))
+    })
+  })
+}
+
+async function verifyPatchFiles(stageDir: string, files: PatchFile[]): Promise<void> {
+  for (const file of files) {
+    const relativePath = safePatchPath(file.path)
+    const target = join(stageDir, relativePath)
+    if (!existsSync(target)) throw new Error(`补丁缺少文件：${relativePath}`)
+    const info = await stat(target)
+    if (file.size > 0 && info.size !== file.size) throw new Error(`补丁文件大小不匹配：${relativePath}`)
+    const actual = await sha256File(target)
+    if (actual !== file.sha256) throw new Error(`补丁文件校验失败：${relativePath}`)
+  }
+}
+
+function launchPatchApply(stageDir: string): void {
+  const script = join(resourcesDir(), 'apply-patch.ps1')
+  if (!existsSync(script)) throw new Error('缺少补丁安装脚本')
+  const child = spawn(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      script,
+      '-AppPid',
+      String(process.pid),
+      '-InstallDir',
+      installDir(),
+      '-StageDir',
+      stageDir,
+      '-ExePath',
+      process.execPath
+    ],
+    { detached: true, stdio: 'ignore', windowsHide: true }
+  )
+  child.unref()
+}
+
+async function applyFullUpdate(version: string): Promise<void> {
+  const url = lastManifest?.full.url || lastSnapshot.downloadUrl
+  if (!isInstallerUrl(url)) throw new Error('未找到安装包下载地址')
+  const dest = installerPath(version)
+  log('info', `开始下载完整安装包 ${version}`)
+  await downloadFile(url, dest, 'exe', lastManifest?.full.sha256)
+  patchSnapshot({ phase: 'installing', percent: 100, localPath: dest, error: null, updateKind: 'full' })
+  log('info', `开始静默安装 ${dest}`)
+  launchSilentInstaller(dest)
+}
+
+async function applyPatchUpdate(version: string): Promise<void> {
+  const patch = lastManifest?.patch
+  if (!patch) throw new Error('未找到补丁包')
+  const zipPath = patchZipPath(version)
+  const stageDir = patchStageDir(version)
+  log('info', `开始下载小版本补丁 ${version}`)
+  await downloadFile(patch.url, zipPath, 'zip', patch.sha256)
+  patchSnapshot({ phase: 'installing', percent: 100, localPath: zipPath, error: null, updateKind: 'patch' })
+  await extractPatch(zipPath, stageDir)
+  await verifyPatchFiles(stageDir, patch.files)
+  log('info', `开始应用补丁 ${stageDir}`)
+  launchPatchApply(stageDir)
+}
+
 export async function downloadAndInstallUpdate(): Promise<AppUpdateSnapshot> {
   if (downloading) return getLastUpdateSnapshot()
   if (!lastSnapshot.hasUpdate || !lastSnapshot.latest) {
     throw new Error('当前没有可安装的新版本')
   }
-  if (!isInstallerUrl(lastSnapshot.downloadUrl)) {
-    throw new Error('未找到安装包下载地址')
-  }
   if (!canSilentInstall()) {
     throw new Error('请使用 Windows 安装版更新')
   }
   downloading = true
-  const dest = installerPath(lastSnapshot.latest)
+  const version = lastSnapshot.latest
   try {
-    log('info', `开始下载新版本 ${lastSnapshot.latest}`)
-    await downloadInstaller(lastSnapshot.downloadUrl, dest)
-    patchSnapshot({ phase: 'installing', percent: 100, localPath: dest, error: null })
-    log('info', `开始静默安装 ${dest}`)
-    launchSilentInstaller(dest)
+    if (lastSnapshot.updateKind === 'patch') await applyPatchUpdate(version)
+    else await applyFullUpdate(version)
     setTimeout(() => app.quit(), 400)
     return getLastUpdateSnapshot()
   } catch (error) {
@@ -345,6 +581,7 @@ export async function checkAppUpdate(feedUrl?: string): Promise<AppUpdateSnapsho
     const body = await fetchText(feed)
     const info = parseFeed(body)
     if (!info) {
+      lastManifest = null
       lastSnapshot = {
         ...emptySnapshot(),
         current,
@@ -358,12 +595,27 @@ export async function checkAppUpdate(feedUrl?: string): Promise<AppUpdateSnapsho
     }
     const latest = info.version.replace(/^v/i, '')
     const hasUpdate = compareVersions(info.version, current) > 0
+    let manifest: UpdateManifest | null = null
+    if (hasUpdate && info.manifestUrl && isHttpUrl(info.manifestUrl)) {
+      try {
+        const release = asRecord(JSON.parse(body) as unknown)
+        manifest = parseManifest(await fetchText(info.manifestUrl), release ? listAssets(release) : [])
+      } catch (error) {
+        log('warn', `读取更新清单失败：${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
+    lastManifest = manifest
+    const updateKind = hasUpdate ? chooseUpdateKind(manifest) : null
+    const downloadUrl =
+      updateKind === 'patch' && manifest?.patch ? manifest.patch.url : manifest?.full.url || info.url
+    const downloadSize =
+      updateKind === 'patch' && manifest?.patch ? manifest.patch.size : manifest?.full.size || 0
     lastSnapshot = {
       current,
       latest,
       hasUpdate,
       notes: info.notes.slice(0, 2000),
-      downloadUrl: info.url,
+      downloadUrl,
       feedUrl: feed,
       checkedAt,
       error: null,
@@ -371,13 +623,21 @@ export async function checkAppUpdate(feedUrl?: string): Promise<AppUpdateSnapsho
       received: 0,
       total: 0,
       percent: 0,
-      localPath: null
+      localPath: null,
+      updateKind,
+      downloadSize
     }
-    log('info', hasUpdate ? `发现新版本 ${lastSnapshot.latest}` : `当前已是最新 ${current}`)
+    log(
+      'info',
+      hasUpdate
+        ? `发现新版本 ${lastSnapshot.latest}（${updateKind === 'patch' ? '小版本补丁' : '完整安装包'}）`
+        : `当前已是最新 ${current}`
+    )
     emitSnapshot()
     return getLastUpdateSnapshot()
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
+    lastManifest = null
     lastSnapshot = {
       ...emptySnapshot(),
       current,

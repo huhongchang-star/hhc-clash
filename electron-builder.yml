@@ -22,6 +22,10 @@ extraResources:
     to: samples
   - from: resources/uninstall-cleanup.ps1
     to: uninstall-cleanup.ps1
+  - from: resources/apply-patch.ps1
+    to: apply-patch.ps1
+  - from: resources/runtime.json
+    to: runtime.json
   - from: LICENSE
     to: LICENSE
   - from: licenses
