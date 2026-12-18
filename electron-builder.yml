@@ -1,6 +1,7 @@
 appId: cn.huhongchang.hhcclash
 productName: HHC Clash
 copyright: Copyright © 2026 huhongchang
+disableAsarIntegrity: true
 directories:
   buildResources: build
   output: dist

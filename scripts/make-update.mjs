@@ -36,7 +36,11 @@ const PATCHABLE = [
   /^resources\/mihomo\/mihomo\.exe$/,
   /^resources\/geodata\//,
   /^resources\/samples\//,
-  /^resources\/licenses\//
+  /^resources\/licenses\//,
+  /^acceptance\//,
+  /^LICENSE$/,
+  /^licenses\//,
+  /^samples\//
 ]
 
 function sha256File(file) {
