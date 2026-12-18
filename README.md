@@ -30,7 +30,7 @@ npm run pack:win   # 交叉构建 Windows 便携 zip 与 NSIS 安装包，输出
 `npm run fetch:core -- --platform win` 只下载 Windows 内核，`--force` 强制重新下载。
 `npm run pack:win -- --dir` 只出解包目录，用于快速冒烟。
 
-安装包：`dist/hhc-clash-1.0.7-win-x64-setup.exe`。打包时会生成 `*-update.json`，并自动判断本次是小版本补丁还是完整安装包。未签名时首次运行需在 SmartScreen 点「仍要运行」。
+安装包：`dist/hhc-clash-1.0.8-win-x64-setup.exe`。打包时会生成 `*-update.json`，并自动判断本次是小版本补丁还是完整安装包。未签名时首次运行需在 SmartScreen 点「仍要运行」。
 
 **国内网络注意**：Electron 二进制与 electron-builder 的辅助包默认从 GitHub 下载，容易超时。装依赖前先设镜像，或装完后补跑一次：
 

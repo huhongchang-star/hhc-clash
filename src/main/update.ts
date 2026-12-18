@@ -1,6 +1,15 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createReadStream, createWriteStream, existsSync, readFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  createReadStream,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { mkdir, open, rename, rm, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { finished } from 'node:stream/promises'
@@ -449,12 +458,59 @@ async function downloadFile(
   }
 }
 
+function installResourcesWritable(): boolean {
+  try {
+    const probe = join(resourcesDir(), `.hhc-write-${process.pid}`)
+    writeFileSync(probe, '1')
+    unlinkSync(probe)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function launchElevatedPowerShell(argumentList: string[]): void {
+  const escaped = argumentList.map((item) => `'${item.replaceAll("'", "''")}'`).join(', ')
+  const child = spawn(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-Command',
+      `Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList @(${escaped})`
+    ],
+    { detached: true, stdio: 'ignore', windowsHide: true }
+  )
+  child.unref()
+}
+
 function launchSilentInstaller(setupPath: string): void {
-  const child = spawn(setupPath, ['/S', '--updated', '--force-run', `/D=${installDir()}`], {
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: true
-  })
+  const setupArgs = ['/S', '--updated', '--force-run', `/D=${installDir()}`]
+  if (installResourcesWritable()) {
+    const child = spawn(setupPath, setupArgs, {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true
+    })
+    child.unref()
+    return
+  }
+  const escapedSetup = setupPath.replaceAll("'", "''")
+  const escapedArgs = setupArgs.map((item) => `'${item.replaceAll("'", "''")}'`).join(', ')
+  const child = spawn(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-Command',
+      `Start-Process -FilePath '${escapedSetup}' -Verb RunAs -ArgumentList @(${escapedArgs})`
+    ],
+    { detached: true, stdio: 'ignore', windowsHide: true }
+  )
   child.unref()
 }
 
@@ -531,29 +587,43 @@ async function verifyPatchFiles(stageDir: string, files: PatchFile[]): Promise<v
 }
 
 function launchPatchApply(stageDir: string): void {
-  const script = join(resourcesDir(), 'apply-patch.ps1')
-  if (!existsSync(script)) throw new Error('缺少补丁安装脚本')
-  const child = spawn(
-    'powershell.exe',
-    [
-      '-NoProfile',
-      '-NonInteractive',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-File',
-      script,
-      '-AppPid',
-      String(process.pid),
-      '-InstallDir',
-      installDir(),
-      '-StageDir',
-      stageDir,
-      '-ExePath',
-      process.execPath
-    ],
-    { detached: true, stdio: 'ignore', windowsHide: true }
-  )
-  child.unref()
+  const bundledScript = join(resourcesDir(), 'apply-patch.ps1')
+  const stagedScript = join(stageDir, 'resources', 'apply-patch.ps1')
+  if (!existsSync(bundledScript) && !existsSync(stagedScript)) {
+    throw new Error('缺少补丁安装脚本')
+  }
+  if (!existsSync(stagedScript) && existsSync(bundledScript)) {
+    mkdirSync(join(stageDir, 'resources'), { recursive: true })
+    copyFileSync(bundledScript, stagedScript)
+  }
+  const script = existsSync(stagedScript) ? stagedScript : bundledScript
+  const args = [
+    '-NoProfile',
+    '-NonInteractive',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-File',
+    script,
+    '-AppPid',
+    String(process.pid),
+    '-InstallDir',
+    installDir(),
+    '-StageDir',
+    stageDir,
+    '-ExePath',
+    process.execPath
+  ]
+  if (installResourcesWritable()) {
+    const child = spawn('powershell.exe', args, {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true
+    })
+    child.unref()
+    return
+  }
+  log('info', '安装目录不可写，补丁脚本将请求管理员权限')
+  launchElevatedPowerShell(args)
 }
 
 async function applyFullUpdate(version: string): Promise<void> {
