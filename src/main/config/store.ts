@@ -146,6 +146,21 @@ export class ConfigStore {
     })
   }
 
+  renameProfile(id: string, name: string): ProfileMeta {
+    const meta = this.requireMeta(id)
+    const nextName = sanitizeName(name)
+    if (nextName === meta.name) return meta
+    const updated: ProfileMeta = {
+      ...meta,
+      name: nextName,
+      updatedAt: nowIso()
+    }
+    this.writeMeta(updated)
+    log('info', `配置已重命名：${meta.name} → ${updated.name}`)
+    this.emit()
+    return updated
+  }
+
   async updateProfile(id: string, proxyUrl?: string): Promise<ProfileMeta> {
     const meta = this.requireMeta(id)
     if (meta.source !== 'url' || !meta.url) {

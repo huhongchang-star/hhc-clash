@@ -22,16 +22,15 @@ import type {
 interface NavItem {
   key: string
   label: string
-  stage: string
 }
 
 const NAV: NavItem[] = [
-  { key: 'overview', label: '概览', stage: 'M1' },
-  { key: 'profiles', label: '配置', stage: 'M2' },
-  { key: 'proxies', label: '代理', stage: 'M2' },
-  { key: 'connections', label: '连接', stage: 'M4' },
-  { key: 'logs', label: '日志', stage: 'M1' },
-  { key: 'settings', label: '设置', stage: 'M5' }
+  { key: 'overview', label: '概览' },
+  { key: 'profiles', label: '配置' },
+  { key: 'proxies', label: '代理' },
+  { key: 'connections', label: '连接' },
+  { key: 'logs', label: '日志' },
+  { key: 'settings', label: '设置' }
 ]
 
 const STATUS_STYLE: Record<CheckStatus, string> = {
@@ -264,6 +263,8 @@ export default function App(): React.JSX.Element {
   const [subscribeUrl, setSubscribeUrl] = useState('')
   const [profileBusy, setProfileBusy] = useState(false)
   const [profileError, setProfileError] = useState('')
+  const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [renameDraft, setRenameDraft] = useState('')
   const [proxies, setProxies] = useState<ProxiesSnapshot | null>(null)
   const [selectedGroup, setSelectedGroup] = useState<string>('')
   const [delayMap, setDelayMap] = useState<Record<string, number | null>>({})
@@ -588,14 +589,13 @@ export default function App(): React.JSX.Element {
                 key={item.key}
                 type="button"
                 onClick={() => setActive(item.key)}
-                className={`flex items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${
+                className={`rounded-lg px-3 py-2 text-left text-sm transition ${
                   isActive
                     ? 'bg-sky-500/15 text-sky-200'
                     : 'text-slate-400 hover:bg-ink-800 hover:text-slate-200'
                 }`}
               >
-                <span>{item.label}</span>
-                <span className="font-mono text-[10px] text-slate-600">{item.stage}</span>
+                {item.label}
               </button>
             )
           })}
@@ -608,9 +608,8 @@ export default function App(): React.JSX.Element {
       </aside>
 
       <main className="flex-1 overflow-y-auto p-5">
-        <div className="mb-4 flex items-baseline gap-3">
+        <div className="mb-4">
           <h1 className="text-base font-semibold text-slate-100">{current?.label}</h1>
-          <span className="font-mono text-xs text-slate-600">{current?.stage} 阶段</span>
         </div>
 
         {active === 'logs' ? (
@@ -683,8 +682,55 @@ export default function App(): React.JSX.Element {
                         }`}
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <div className="text-sm text-slate-100">{profile.name}</div>
+                          <div className="min-w-0 flex-1">
+                            {renamingId === profile.id ? (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <input
+                                  value={renameDraft}
+                                  onChange={(event) => setRenameDraft(event.target.value)}
+                                  maxLength={80}
+                                  className="min-w-0 flex-1 rounded-md border border-ink-700 bg-ink-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500/50"
+                                  autoFocus
+                                  onKeyDown={(event) => {
+                                    if (event.key === 'Enter') {
+                                      event.preventDefault()
+                                      void withProfileBusy(async () => {
+                                        await window.hhc.renameProfile(profile.id, renameDraft)
+                                        setRenamingId(null)
+                                        setRenameDraft('')
+                                      })
+                                    }
+                                    if (event.key === 'Escape') {
+                                      setRenamingId(null)
+                                      setRenameDraft('')
+                                    }
+                                  }}
+                                />
+                                <Button
+                                  disabled={profileBusy || !renameDraft.trim()}
+                                  onClick={() =>
+                                    withProfileBusy(async () => {
+                                      await window.hhc.renameProfile(profile.id, renameDraft)
+                                      setRenamingId(null)
+                                      setRenameDraft('')
+                                    })
+                                  }
+                                >
+                                  保存
+                                </Button>
+                                <Button
+                                  disabled={profileBusy}
+                                  onClick={() => {
+                                    setRenamingId(null)
+                                    setRenameDraft('')
+                                  }}
+                                >
+                                  取消
+                                </Button>
+                              </div>
+                            ) : (
+                              <div className="text-sm text-slate-100">{profile.name}</div>
+                            )}
                             <div className="mt-1 text-[11px] text-slate-500">
                               {SOURCE_TEXT[profile.source]}
                               {profile.url ? ` · ${profile.url}` : ''}
@@ -693,7 +739,18 @@ export default function App(): React.JSX.Element {
                               更新于 {profile.updatedAt}
                             </div>
                           </div>
-                          <div className="flex shrink-0 gap-2">
+                          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                            {renamingId !== profile.id && (
+                              <Button
+                                disabled={profileBusy}
+                                onClick={() => {
+                                  setRenamingId(profile.id)
+                                  setRenameDraft(profile.name)
+                                }}
+                              >
+                                重命名
+                              </Button>
+                            )}
                             <Button
                               disabled={profileBusy || isActive}
                               onClick={() =>

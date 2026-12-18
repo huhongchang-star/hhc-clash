@@ -22,6 +22,7 @@ const api: HhcApi = {
   importProfileFile: () => ipcRenderer.invoke('profile:import-file'),
   importProfileUrl: (url, name) => ipcRenderer.invoke('profile:import-url', url, name),
   updateProfile: (id) => ipcRenderer.invoke('profile:update', id),
+  renameProfile: (id, name) => ipcRenderer.invoke('profile:rename', id, name),
   deleteProfile: (id) => ipcRenderer.invoke('profile:delete', id),
   activateProfile: (id) => ipcRenderer.invoke('profile:activate', id),
   onProfiles: (callback) => subscribe('profile:changed', callback),

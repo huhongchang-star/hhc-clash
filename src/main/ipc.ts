@@ -122,6 +122,12 @@ export function registerIpc(
     return configs.importFromUrl(url.trim(), name?.trim() || undefined, proxyUrl)
   })
 
+  ipcMain.handle('profile:rename', (_event, id: string, name: string) => {
+    if (typeof id !== 'string' || !id.trim()) throw new Error('配置无效')
+    if (typeof name !== 'string') throw new Error('请输入配置名称')
+    return configs.renameProfile(id, name)
+  })
+
   ipcMain.handle('profile:update', async (_event, id: string) => {
     const mixed = core.getSnapshot().state.mixedPort
     const proxyUrl =

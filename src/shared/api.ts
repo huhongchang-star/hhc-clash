@@ -33,6 +33,7 @@ export interface HhcApi {
   importProfileFile: () => Promise<ProfileMeta>
   importProfileUrl: (url: string, name?: string) => Promise<ProfileMeta>
   updateProfile: (id: string) => Promise<ProfileMeta>
+  renameProfile: (id: string, name: string) => Promise<ProfileMeta>
   deleteProfile: (id: string) => Promise<ProfileSnapshot>
   activateProfile: (id: string) => Promise<ProfileSnapshot>
   onProfiles: (callback: (snapshot: ProfileSnapshot) => void) => () => void
