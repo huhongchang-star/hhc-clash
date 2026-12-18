@@ -43,6 +43,9 @@ const PATCHABLE = [
   /^samples\//
 ]
 
+// 版本号会改写 exe 资源戳，不单独因此强制完整包
+const SHELL_STAMP_ONLY = new Set(['hhc-clash.exe', 'Uninstall hhc-clash.exe'])
+
 function sha256File(file) {
   return createHash('sha256').update(readFileSync(file)).digest('hex')
 }
@@ -107,11 +110,14 @@ function classify(previous, currentFiles, electron) {
   const paths = new Set([...Object.keys(previousFiles), ...Object.keys(currentFiles)])
   for (const path of paths) {
     if (previousFiles[path] === currentFiles[path]) continue
+    if (SHELL_STAMP_ONLY.has(path)) continue
     if (!isPatchable(path)) {
       return { kind: 'full', reason: `非补丁文件变化：${path}` }
     }
   }
-  const changed = [...paths].filter((path) => isPatchable(path) && previousFiles[path] !== currentFiles[path]).sort()
+  const changed = [...paths]
+    .filter((path) => isPatchable(path) && previousFiles[path] !== currentFiles[path])
+    .sort()
   if (changed.length === 0) {
     return { kind: 'full', reason: '未发现可打补丁的文件变化' }
   }
