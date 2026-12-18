@@ -114,6 +114,8 @@ export interface SystemProxySnapshot {
   error: string | null
 }
 
+export type AppTheme = 'dark' | 'warm' | 'light'
+
 export interface AppSettings {
   activeProfileId: string | null
   mode: ProxyMode
@@ -126,6 +128,7 @@ export interface AppSettings {
   logKeepDays: number
   autoCheckAppUpdate: boolean
   updateFeedUrl: string
+  theme: AppTheme
 }
 
 export type AppSettingsPatch = Partial<
@@ -140,6 +143,7 @@ export type AppSettingsPatch = Partial<
     | 'logKeepDays'
     | 'autoCheckAppUpdate'
     | 'updateFeedUrl'
+    | 'theme'
   >
 >
 

@@ -3,6 +3,7 @@ import type {
   AppInfo,
   AppSettings,
   AppSettingsPatch,
+  AppTheme,
   AppUpdateSnapshot,
   CheckStatus,
   ConnectionsSnapshot,
@@ -77,6 +78,16 @@ const MODE_OPTIONS: Array<{ value: ProxyMode; label: string }> = [
   { value: 'direct', label: '直连' }
 ]
 
+const THEME_OPTIONS: Array<{ value: AppTheme; label: string; hint: string }> = [
+  { value: 'dark', label: '暗色', hint: '深蓝灰' },
+  { value: 'warm', label: '暖色', hint: '深棕暖调' },
+  { value: 'light', label: '浅色', hint: '白底浅灰' }
+]
+
+function applyTheme(theme: AppTheme): void {
+  document.documentElement.dataset.theme = theme
+}
+
 const SOURCE_TEXT: Record<ProfileMeta['source'], string> = {
   file: '本地文件',
   url: '订阅',
@@ -129,10 +140,18 @@ function TrafficChart({ samples }: { samples: TrafficSample[] }): React.JSX.Elem
       })
       .join(' ')
   }
+  const downStroke =
+    typeof window !== 'undefined'
+      ? getComputedStyle(document.documentElement).getPropertyValue('--accent-line').trim() || '#38bdf8'
+      : '#38bdf8'
+  const upStroke =
+    typeof window !== 'undefined'
+      ? getComputedStyle(document.documentElement).getPropertyValue('--accent-up').trim() || '#34d399'
+      : '#34d399'
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="h-24 w-full rounded-lg bg-ink-950">
-      <polyline fill="none" stroke="#38bdf8" strokeWidth="2" points={toPoints('down')} />
-      <polyline fill="none" stroke="#34d399" strokeWidth="2" points={toPoints('up')} />
+      <polyline fill="none" stroke={downStroke} strokeWidth="2" points={toPoints('down')} />
+      <polyline fill="none" stroke={upStroke} strokeWidth="2" points={toPoints('up')} />
     </svg>
   )
 }
@@ -296,10 +315,17 @@ export default function App(): React.JSX.Element {
     window.hhc.getAppInfo().then(setInfo)
     window.hhc.getProfileSnapshot().then(setProfiles)
     window.hhc.getSystemProxy().then(setSysProxy)
-    window.hhc.getSettings().then(setSettings)
+    window.hhc.getSettings().then((next) => {
+      setSettings(next)
+      applyTheme(next.theme)
+    })
     window.hhc.getAppUpdate().then(setAppUpdate)
     refreshLog()
   }, [refreshLog])
+
+  useEffect(() => {
+    if (settings?.theme) applyTheme(settings.theme)
+  }, [settings?.theme])
 
   const appendCoreLog = useCallback((entry: CoreLogEntry) => {
     setCoreLogs((prev) => {
@@ -390,6 +416,7 @@ export default function App(): React.JSX.Element {
     try {
       const next = await window.hhc.patchSettings(patch)
       setSettings(next)
+      if (next.theme) applyTheme(next.theme)
       setSettingsHint('设置已保存')
     } catch (error) {
       setSettingsError((error as Error).message)
@@ -941,6 +968,30 @@ export default function App(): React.JSX.Element {
           </div>
         ) : active === 'settings' ? (
           <div className="flex flex-col gap-4">
+            <Card title="主题">
+              <div className="flex flex-wrap gap-2">
+                {THEME_OPTIONS.map((option) => {
+                  const selected = (settings?.theme ?? 'dark') === option.value
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      disabled={settingsBusy || !settings}
+                      onClick={() => void saveSettings({ theme: option.value })}
+                      className={`min-w-24 rounded-md border px-3 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                        selected
+                          ? 'border-sky-500/50 bg-sky-500/15 text-slate-100'
+                          : 'border-ink-700 bg-ink-950 text-slate-300 hover:bg-ink-800'
+                      }`}
+                    >
+                      <div className="text-xs font-medium">{option.label}</div>
+                      <div className="mt-0.5 text-[11px] text-slate-500">{option.hint}</div>
+                    </button>
+                  )
+                })}
+              </div>
+            </Card>
+
             <Card title="端口">
               <div className="grid grid-cols-2 gap-3">
                 <label className="text-xs text-slate-400">
@@ -1353,8 +1404,8 @@ export default function App(): React.JSX.Element {
                   </span>
                 </div>
               </div>
-              <TrafficChart samples={traffic} />
-              <div className="mt-1 text-[11px] text-slate-600">蓝线下载，绿线上传，保留最近 60 秒</div>
+              <TrafficChart key={settings?.theme ?? 'dark'} samples={traffic} />
+              <div className="mt-1 text-[11px] text-slate-600">下载 / 上传曲线，保留最近 60 秒</div>
             </Card>
 
             <Card

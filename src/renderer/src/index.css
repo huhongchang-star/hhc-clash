@@ -1,11 +1,72 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-ink-950: #0b1220;
-  --color-ink-900: #101a2b;
-  --color-ink-800: #17233a;
-  --color-ink-700: #223149;
+  --color-ink-950: var(--ink-950);
+  --color-ink-900: var(--ink-900);
+  --color-ink-800: var(--ink-800);
+  --color-ink-700: var(--ink-700);
+  --color-slate-100: var(--text-100);
+  --color-slate-200: var(--text-200);
+  --color-slate-300: var(--text-300);
+  --color-slate-400: var(--text-400);
+  --color-slate-500: var(--text-500);
+  --color-slate-600: var(--text-600);
   --font-mono: ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace;
+}
+
+:root,
+[data-theme='dark'] {
+  --ink-950: #0b1220;
+  --ink-900: #101a2b;
+  --ink-800: #17233a;
+  --ink-700: #223149;
+  --text-100: #f1f5f9;
+  --text-200: #e2e8f0;
+  --text-300: #cbd5e1;
+  --text-400: #94a3b8;
+  --text-500: #64748b;
+  --text-600: #475569;
+  --body-fg: #e6edf7;
+  --accent-line: #38bdf8;
+  --accent-up: #34d399;
+}
+
+[data-theme='warm'] {
+  --ink-950: #1a1410;
+  --ink-900: #241c16;
+  --ink-800: #32261e;
+  --ink-700: #46362b;
+  --text-100: #fff7ed;
+  --text-200: #ffedd5;
+  --text-300: #fed7aa;
+  --text-400: #d6b896;
+  --text-500: #a8896a;
+  --text-600: #7c6248;
+  --body-fg: #f6e7d4;
+  --accent-line: #f59e0b;
+  --accent-up: #84cc16;
+}
+
+[data-theme='light'] {
+  --ink-950: #f5f7fa;
+  --ink-900: #ffffff;
+  --ink-800: #e8edf3;
+  --ink-700: #d5dde8;
+  --text-100: #0f172a;
+  --text-200: #1e293b;
+  --text-300: #334155;
+  --text-400: #475569;
+  --text-500: #64748b;
+  --text-600: #94a3b8;
+  --body-fg: #1e293b;
+  --accent-line: #0284c7;
+  --accent-up: #059669;
+  --color-sky-100: #0c4a6e;
+  --color-sky-200: #075985;
+  --color-sky-300: #0369a1;
+  --color-emerald-300: #047857;
+  --color-amber-300: #b45309;
+  --color-rose-300: #be123c;
 }
 
 html,
@@ -16,8 +77,8 @@ body,
 
 body {
   margin: 0;
-  background: var(--color-ink-950);
-  color: #e6edf7;
+  background: var(--ink-950);
+  color: var(--body-fg);
   font-family:
     system-ui,
     -apple-system,
@@ -33,6 +94,6 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-ink-700);
+  background: var(--ink-700);
   border-radius: 999px;
 }

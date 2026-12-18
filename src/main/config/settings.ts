@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import type { AppSettings, ProxyMode } from '../../shared/types'
+import type { AppSettings, AppTheme, ProxyMode } from '../../shared/types'
 import { DEFAULT_CONTROLLER_PORT, DEFAULT_MIXED_PORT } from '../core/config'
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -14,11 +14,16 @@ const DEFAULT_SETTINGS: AppSettings = {
   autoUpdateIntervalHours: 24,
   logKeepDays: 7,
   autoCheckAppUpdate: true,
-  updateFeedUrl: ''
+  updateFeedUrl: '',
+  theme: 'dark'
 }
 
 function isMode(value: unknown): value is ProxyMode {
   return value === 'rule' || value === 'global' || value === 'direct'
+}
+
+function isTheme(value: unknown): value is AppTheme {
+  return value === 'dark' || value === 'warm' || value === 'light'
 }
 
 function asPort(value: unknown, fallback: number): number {
@@ -89,6 +94,7 @@ export class SettingsStore {
     next.logKeepDays = asInt(next.logKeepDays, this.data.logKeepDays, 1, 90)
     next.autoCheckAppUpdate = asBool(next.autoCheckAppUpdate, this.data.autoCheckAppUpdate)
     next.updateFeedUrl = asFeedUrl(next.updateFeedUrl, this.data.updateFeedUrl)
+    next.theme = isTheme(next.theme) ? next.theme : this.data.theme
     if (!isMode(next.mode)) next.mode = this.data.mode
     this.data = next
     this.save()
@@ -113,7 +119,8 @@ export class SettingsStore {
         autoUpdateIntervalHours: asInt(raw.autoUpdateIntervalHours, 24, 1, 168),
         logKeepDays: asInt(raw.logKeepDays, 7, 1, 90),
         autoCheckAppUpdate: asBool(raw.autoCheckAppUpdate, true),
-        updateFeedUrl: asFeedUrl(raw.updateFeedUrl, '')
+        updateFeedUrl: asFeedUrl(raw.updateFeedUrl, ''),
+        theme: isTheme(raw.theme) ? raw.theme : DEFAULT_SETTINGS.theme
       }
     } catch {
       return { ...DEFAULT_SETTINGS }
