@@ -466,10 +466,10 @@ function safePatchPath(relativePath: string): string {
   return normalized
 }
 
-async function extractPatch(zipPath: string, stageDir: string): Promise<void> {
-  await rm(stageDir, { recursive: true, force: true })
-  await mkdir(stageDir, { recursive: true })
-  await new Promise<void>((resolve, reject) => {
+function expandArchiveWithPowerShell(zipPath: string, stageDir: string): Promise<void> {
+  const zip = zipPath.replaceAll("'", "''")
+  const dest = stageDir.replaceAll("'", "''")
+  return new Promise((resolve, reject) => {
     const child = spawn(
       'powershell.exe',
       [
@@ -478,7 +478,7 @@ async function extractPatch(zipPath: string, stageDir: string): Promise<void> {
         '-ExecutionPolicy',
         'Bypass',
         '-Command',
-        `Expand-Archive -LiteralPath '${zipPath.replaceAll("'", "''")}' -DestinationPath '${stageDir.replaceAll("'", "''")}' -Force`
+        `Expand-Archive -LiteralPath '${zip}' -DestinationPath '${dest}' -Force`
       ],
       { windowsHide: true }
     )
@@ -490,13 +490,27 @@ async function extractPatch(zipPath: string, stageDir: string): Promise<void> {
   })
 }
 
+async function extractPatch(zipPath: string, stageDir: string): Promise<void> {
+  await rm(stageDir, { recursive: true, force: true })
+  await mkdir(stageDir, { recursive: true })
+  // 优先 tar（Win10+），避免 Expand-Archive 解压部分 zip 时文件体积异常
+  const tarOk = await new Promise<boolean>((resolve) => {
+    const tar = spawn('tar.exe', ['-xf', zipPath, '-C', stageDir], { windowsHide: true })
+    tar.on('error', () => resolve(false))
+    tar.on('exit', (code) => resolve(code === 0))
+  })
+  if (!tarOk) await expandArchiveWithPowerShell(zipPath, stageDir)
+}
+
 async function verifyPatchFiles(stageDir: string, files: PatchFile[]): Promise<void> {
   for (const file of files) {
     const relativePath = safePatchPath(file.path)
     const target = join(stageDir, relativePath)
     if (!existsSync(target)) throw new Error(`补丁缺少文件：${relativePath}`)
     const info = await stat(target)
-    if (file.size > 0 && info.size !== file.size) throw new Error(`补丁文件大小不匹配：${relativePath}`)
+    if (file.size > 0 && info.size !== file.size) {
+      throw new Error(`补丁文件大小不匹配：${relativePath}（期望 ${file.size}，实际 ${info.size}）`)
+    }
     const actual = await sha256File(target)
     if (actual !== file.sha256) throw new Error(`补丁文件校验失败：${relativePath}`)
   }

@@ -139,17 +139,31 @@ function classify(previous, currentFiles, electron) {
 }
 
 function buildPatchZip(changed) {
-  const stage = join(root, 'dist/patch-stage')
-  rmSync(stage, { recursive: true, force: true })
-  for (const path of changed) {
-    const from = join(unpacked, path)
-    const to = join(stage, path)
-    mkdirSync(dirname(to), { recursive: true })
-    writeFileSync(to, readFileSync(from))
-  }
+  // 用 Python 打 Windows 兼容 zip，避免 macOS zip + Expand-Archive 解压后体积不对
+  const listPath = join(root, 'dist/patch-file-list.json')
+  mkdirSync(dirname(patchPath), { recursive: true })
+  writeFileSync(listPath, `${JSON.stringify(changed, null, 2)}\n`)
   rmSync(patchPath, { force: true })
-  const result = spawnSync('zip', ['-r', '-X', patchPath, '.'], { cwd: stage, stdio: 'inherit' })
-  rmSync(stage, { recursive: true, force: true })
+  const script = `
+import json, zipfile, sys
+from pathlib import Path
+unpacked, out, list_path = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+paths = json.loads(list_path.read_text())
+with zipfile.ZipFile(out, 'w', compression=zipfile.ZIP_STORED) as zf:
+    for rel in paths:
+        data = (unpacked / rel).read_bytes()
+        info = zipfile.ZipInfo(rel.replace('\\\\', '/'))
+        info.compress_type = zipfile.ZIP_STORED
+        info.create_system = 0
+        info.external_attr = 0o644 << 16
+        zf.writestr(info, data)
+`
+  const result = spawnSync(
+    'python3',
+    ['-c', script, unpacked, patchPath, listPath],
+    { cwd: root, stdio: 'inherit' }
+  )
+  rmSync(listPath, { force: true })
   if (result.status !== 0) {
     console.error('生成补丁包失败')
     process.exit(result.status ?? 1)
